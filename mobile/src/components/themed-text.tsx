@@ -14,47 +14,46 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
   return <Text style={[{ color: theme[themeColor ?? 'text'] }, styles[type], style]} {...rest} />;
 }
 
+// Weight comes from the font family (see Fonts in constants/theme), never from `fontWeight`.
 const styles = StyleSheet.create({
   default: {
+    fontFamily: Fonts.body,
     fontSize: 16,
     lineHeight: 24,
-    fontWeight: 400,
   },
-  /** Big serif display text: screen titles and the app name. */
+  /** Big bubbly display text: screen titles and the app name. */
   title: {
-    fontFamily: Fonts.serif,
-    fontSize: 34,
-    lineHeight: 42,
-    fontWeight: 600,
+    fontFamily: Fonts.display,
+    fontSize: 36,
+    lineHeight: 44,
   },
   subtitle: {
-    fontFamily: Fonts.serif,
-    fontSize: 24,
-    lineHeight: 32,
-    fontWeight: 600,
+    fontFamily: Fonts.display,
+    fontSize: 26,
+    lineHeight: 34,
   },
-  /** Card and section headings. */
+  /** Card and section headings, and button labels. */
   heading: {
-    fontSize: 17,
+    fontFamily: Fonts.displayMedium,
+    fontSize: 18,
     lineHeight: 24,
-    fontWeight: 600,
   },
   small: {
+    fontFamily: Fonts.body,
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: 400,
   },
   smallBold: {
+    fontFamily: Fonts.bodyBold,
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: 600,
   },
-  /** Small caps-style label above fields and groups. */
+  /** Small capitals above fields and groups. */
   label: {
+    fontFamily: Fonts.bodyBold,
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: 600,
-    letterSpacing: 0.8,
+    letterSpacing: 1,
     textTransform: 'uppercase',
   },
 });

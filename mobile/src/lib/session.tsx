@@ -14,7 +14,9 @@
 
 import { type Session } from '@supabase/supabase-js';
 import { createContext, use, useEffect, useState, type PropsWithChildren } from 'react';
+import { AppState } from 'react-native';
 
+import { freshChannelName } from '@/lib/data/channel-name';
 import { friendlyError } from '@/lib/errors';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
@@ -104,6 +106,43 @@ export function SessionProvider({ children }: PropsWithChildren) {
   }, [userId]);
 
   const currentSpace = spaceState && spaceState.forUserId === userId ? spaceState : null;
+  const spaceId = currentSpace?.space?.id ?? null;
+
+  // Once in a space, keep its name and its members' names fresh: re-read them when someone joins
+  // or leaves, and whenever the app comes back to the front (which is how a name your partner
+  // changed on their phone reaches yours).
+  useEffect(() => {
+    if (!supabase || !userId || !spaceId) {
+      return;
+    }
+    const client = supabase;
+    let cancelled = false;
+
+    const reload = () => {
+      loadSpace(userId).then((result) => {
+        if (!cancelled) {
+          setSpaceState((previous) => keepSpaceOnError(previous, result));
+        }
+      });
+    };
+
+    const channel = client
+      .channel(freshChannelName(`space:${spaceId}`))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'couple_members' }, reload)
+      .subscribe();
+
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        reload();
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      appState.remove();
+      client.removeChannel(channel);
+    };
+  }, [userId, spaceId]);
 
   let status: SessionStatus;
   if (!isSupabaseConfigured) {
@@ -126,7 +165,8 @@ export function SessionProvider({ children }: PropsWithChildren) {
     spaceError: currentSpace?.error ?? null,
     refreshSpace: async () => {
       if (userId) {
-        setSpaceState(await loadSpace(userId));
+        const result = await loadSpace(userId);
+        setSpaceState((previous) => keepSpaceOnError(previous, result));
       }
     },
     enterPreview: () => setPreviewing(true),
@@ -142,6 +182,18 @@ export function SessionProvider({ children }: PropsWithChildren) {
   };
 
   return <SessionContext value={value}>{children}</SessionContext>;
+}
+
+/**
+ * Picks what to show after re-reading the space. A re-read that failed (no signal, say) must not
+ * throw away a space that is already on screen: that would bounce the person out to the
+ * create-or-join step. So a failed re-read keeps what was there; anything else replaces it.
+ */
+function keepSpaceOnError(previous: SpaceState | null, next: SpaceState): SpaceState {
+  if (next.error && previous?.space && previous.forUserId === next.forUserId) {
+    return previous;
+  }
+  return next;
 }
 
 /** Reads the space the given person belongs to, and its members. Never throws: failures come back in `error`. */

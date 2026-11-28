@@ -24,12 +24,9 @@ export function friendlyError(error: unknown): string {
   if (lower.includes('network request failed') || lower.includes('failed to fetch')) {
     return 'Could not reach the server. Check your connection and try again.';
   }
-  if (
-    lower.includes('could not find the table') ||
-    lower.includes('could not find the function') ||
-    lower.includes('does not exist')
-  ) {
-    return 'The database has not been set up yet. Apply the SQL in supabase/migrations first.';
+  // The app expects a table, column or function the database does not have (yet).
+  if (lower.includes('schema cache') || lower.includes('could not find the') || lower.includes('does not exist')) {
+    return 'The database is missing its latest update. Apply the newest SQL file in supabase/migrations.';
   }
   if (lower.includes('permission denied')) {
     return 'The database refused that request. Re-apply the SQL in supabase/migrations to restore its access rules.';

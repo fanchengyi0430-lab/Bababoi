@@ -23,7 +23,7 @@ export default function AppTabs() {
             <TabButton icon="journal">Journal</TabButton>
           </TabTrigger>
           <TabTrigger name="lists" href="/lists" asChild>
-            <TabButton icon="lists">Lists</TabButton>
+            <TabButton icon="lists">To-dos</TabButton>
           </TabTrigger>
           <TabTrigger name="projects" href="/projects" asChild>
             <TabButton icon="projects">Projects</TabButton>
@@ -38,7 +38,7 @@ function TabBar(props: TabListProps) {
   const theme = useTheme();
 
   return (
-    <View style={[styles.barOuter, { backgroundColor: theme.background, borderTopColor: theme.border }]}>
+    <View style={[styles.barOuter, { backgroundColor: theme.tabBar, borderTopColor: theme.border }]}>
       <View {...props} style={styles.barInner} />
     </View>
   );

@@ -11,16 +11,19 @@ type NoticeProps = PropsWithChildren<{
   tone?: 'info' | 'error' | 'success';
 }>;
 
-/** An inline message box for explanations, errors and confirmations. */
+/** An inline message bubble for explanations, errors and confirmations. */
 export function Notice({ tone = 'info', children }: NoticeProps) {
   const theme = useTheme();
-  const color = tone === 'error' ? 'danger' : tone === 'success' ? 'success' : 'textSecondary';
+  const color = tone === 'error' ? 'danger' : tone === 'success' ? 'success' : 'accent';
   const icon = tone === 'error' ? 'warning' : tone === 'success' ? 'check' : 'info';
 
   return (
     <View
       accessibilityRole={tone === 'error' ? 'alert' : undefined}
-      style={[styles.notice, { backgroundColor: theme.backgroundElement, borderColor: theme[color] }]}>
+      style={[
+        styles.notice,
+        { backgroundColor: theme.backgroundElement, borderColor: tone === 'info' ? theme.border : theme[color] },
+      ]}>
       <AppIcon name={icon} size={20} color={color} style={styles.icon} />
       <ThemedText type="small" style={styles.text}>
         {children}
@@ -35,7 +38,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     padding: Spacing.three,
     borderRadius: Radius.medium,
-    borderWidth: 1,
+    borderWidth: 1.5,
   },
   icon: {
     marginTop: 1,

@@ -14,7 +14,7 @@ export default function AppTabs() {
 
   return (
     <NativeTabs
-      backgroundColor={colors.background}
+      backgroundColor={colors.tabBar}
       indicatorColor={colors.accentSoft}
       iconColor={{ default: colors.textSecondary, selected: colors.accent }}
       labelStyle={{ default: { color: colors.textSecondary }, selected: { color: colors.text } }}>
@@ -29,7 +29,7 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="lists">
-        <NativeTabs.Trigger.Label>Lists</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>To-dos</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon md={iconSymbols('lists').md} sf={iconSymbols('lists').sf} />
       </NativeTabs.Trigger>
 

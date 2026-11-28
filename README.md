@@ -1,6 +1,6 @@
 # Bababoi
 
-A private shared space for two people: a photo journal on a calendar, shared to-dos and requests, and a dashboard of projects you work on together. The plan and its milestones are in [Goals ideas outlines/execution plan.md](Goals%20ideas%20outlines/execution%20plan.md).
+A private shared space for two people: a photo journal on a calendar, shared to-dos you finish together, and a dashboard of projects you work on together. The plan and its milestones are in [Goals ideas outlines/execution plan.md](Goals%20ideas%20outlines/execution%20plan.md).
 
 ## What is where
 
@@ -16,10 +16,13 @@ Inside `mobile/src/`:
 | Path | Contents |
 |---|---|
 | `app/` | Screens. Each file is a screen; folders in brackets are groups: `(auth)` sign-in and sign-up, `(setup)` create or join a space, `(tabs)` the main app. `_layout.tsx` at the top decides which group is reachable. |
-| `components/ui/` | Shared building blocks: `Screen`, `Button`, `TextField`, `Card`, `Notice`, `EmptyState`, `AppIcon`. |
+| `components/ui/` | Shared building blocks: `Screen`, `Button`, `IconButton`, `ChipButton`, `TextField`, `Card`, `Notice`, `EmptyState`, `AppIcon`, `IconBadge`, `MonthGrid` (a tappable calendar month), `ExpandableText` (show all / show less, tappable links). Also the decoration: `sticker.tsx` (the drawings) and `falling-stickers.tsx` (which ones fall, how big, how fast). |
+| `features/` | One folder per part of the app (so far `todos/` and `settings/`): its database calls, its data and its screens' pieces. In `todos/`, `todos.ts` holds the rules (two ticks to finish, who may edit or remove what, the recycle bins, due dates), `todos-provider.tsx` loads the to-dos and comments once for every screen that shows them, `two-ticks.tsx` is the animated pair of marks (one per person) used for finishing and for agreeing to remove, `todo-detail-fields.tsx` is the due-date chip, location box and description shared by adding and editing, and `recycle-bin.tsx` is the bin shown at the bottom of the To-dos and Journal pages. |
+| `lib/dates.ts` | Calendar days and how dates and times are written out. The first day of the week is set here. |
 | `constants/theme.ts` | Every colour, spacing and corner radius. Change the look here. |
 | `lib/session.tsx` | Who is signed in and which space they are in. |
 | `lib/supabase.ts` | The connection to the backend. |
+| `lib/data/use-live-rows.ts` | Keeps a table's rows on screen and reloads them when either phone changes something. |
 
 ## Run it
 

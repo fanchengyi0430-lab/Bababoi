@@ -11,10 +11,14 @@ import 'expo-sqlite/localStorage/install';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+// Demo mode (`npm run web:demo`) starts the app with no backend at all, for looking at screens
+// without an account. It cannot reach any data: no client is created.
+const demoMode = process.env.EXPO_PUBLIC_DEMO_MODE === '1';
 
-/** False until `.env.local` has been filled in. The app then offers a look-around preview instead of sign-in. */
+const url = demoMode ? undefined : process.env.EXPO_PUBLIC_SUPABASE_URL;
+const publishableKey = demoMode ? undefined : process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
+/** False in demo mode or until `.env.local` has been filled in. The app then offers a look-around preview instead of sign-in. */
 export const isSupabaseConfigured = Boolean(url && publishableKey);
 
 /** `null` when the backend is not configured; use `requireSupabase()` anywhere that needs a live client. */

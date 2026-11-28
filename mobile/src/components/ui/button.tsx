@@ -1,8 +1,9 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { ActivityIndicator, Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { useGradients, useTheme } from '@/hooks/use-theme';
 
 type ButtonProps = {
   title: string;
@@ -15,12 +16,12 @@ type ButtonProps = {
   style?: StyleProp<ViewStyle>;
 };
 
+/** A fully rounded, squishy button. The primary one is filled with the pink gradient. */
 export function Button({ title, onPress, variant = 'primary', loading = false, disabled = false, style }: ButtonProps) {
   const theme = useTheme();
+  const gradients = useGradients();
   const inactive = disabled || loading;
 
-  const background =
-    variant === 'primary' ? theme.accent : variant === 'secondary' ? theme.backgroundElement : 'transparent';
   const textColor = variant === 'primary' ? 'onAccent' : variant === 'secondary' ? 'text' : 'accent';
 
   return (
@@ -31,13 +32,25 @@ export function Button({ title, onPress, variant = 'primary', loading = false, d
       onPress={onPress}
       style={({ pressed }) => [
         styles.base,
+        variant === 'primary' && { boxShadow: `0 6px 16px ${theme.shadow}` },
+        variant === 'secondary' && {
+          backgroundColor: theme.backgroundElement,
+          borderWidth: 1.5,
+          borderColor: theme.border,
+        },
         variant === 'ghost' && styles.ghost,
-        { backgroundColor: background },
-        variant === 'secondary' && { borderWidth: 1, borderColor: theme.border },
         pressed && styles.pressed,
         inactive && styles.inactive,
         style,
       ]}>
+      {variant === 'primary' && (
+        <LinearGradient
+          colors={gradients.button}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[StyleSheet.absoluteFill, styles.fill]}
+        />
+      )}
       {loading ? (
         <ActivityIndicator color={theme[textColor]} />
       ) : (
@@ -51,17 +64,22 @@ export function Button({ title, onPress, variant = 'primary', loading = false, d
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 52,
+    minHeight: 54,
     paddingHorizontal: Spacing.four,
-    borderRadius: Radius.medium,
+    borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  fill: {
+    borderRadius: Radius.pill,
   },
   ghost: {
     minHeight: 44,
   },
+  // A little squish when pressed.
   pressed: {
-    opacity: 0.75,
+    opacity: 0.85,
+    transform: [{ scale: 0.97 }],
   },
   inactive: {
     opacity: 0.5,

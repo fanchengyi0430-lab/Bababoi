@@ -1,19 +1,35 @@
+import { Fredoka_500Medium } from '@expo-google-fonts/fredoka/500Medium';
+import { Fredoka_600SemiBold } from '@expo-google-fonts/fredoka/600SemiBold';
+import { Nunito_500Medium } from '@expo-google-fonts/nunito/500Medium';
+import { Nunito_700Bold } from '@expo-google-fonts/nunito/700Bold';
+import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
+import { TodosProvider } from '@/features/todos/todos-provider';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { SessionProvider, useSession } from '@/lib/session';
 
-// Keep the splash screen up until we know whether someone is signed in.
+// Keep the splash screen up until the fonts are in and we know whether someone is signed in.
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = Colors[scheme];
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+
+  // The family names here are the ones `Fonts` in constants/theme refers to.
+  const [fontsLoaded, fontError] = useFonts({
+    Fredoka_500Medium,
+    Fredoka_600SemiBold,
+    Nunito_500Medium,
+    Nunito_700Bold,
+  });
+  // If a font fails to load, carry on with the system font rather than hang on the splash screen.
+  const fontsReady = fontsLoaded || fontError !== null;
 
   return (
     <ThemeProvider
@@ -29,7 +45,9 @@ export default function RootLayout() {
         },
       }}>
       <SessionProvider>
-        <RootNavigator />
+        <TodosProvider>
+          <RootNavigator fontsReady={fontsReady} />
+        </TodosProvider>
       </SessionProvider>
       <StatusBar style="auto" />
     </ThemeProvider>
@@ -41,9 +59,9 @@ export default function RootLayout() {
  * the tabs, the create-or-join-a-space step, or sign-in. A screen in a group whose guard is
  * false redirects to the group that is currently open.
  */
-function RootNavigator() {
+function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
   const { status } = useSession();
-  const loading = status === 'loading';
+  const loading = status === 'loading' || !fontsReady;
 
   useEffect(() => {
     if (!loading) {
@@ -62,6 +80,7 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={inApp} redirectTo={needsSpace ? '/space' : '/sign-in'}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="settings" />
       </Stack.Protected>
       <Stack.Protected guard={needsSpace} redirectTo="/">
         <Stack.Screen name="(setup)" />

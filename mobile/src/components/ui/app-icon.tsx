@@ -13,12 +13,35 @@ const ICONS = {
   journal: { md: 'calendar_month', sf: 'calendar' },
   lists: { md: 'checklist', sf: 'checklist' },
   projects: { md: 'flag', sf: 'flag' },
-  request: { md: 'volunteer_activism', sf: 'heart.text.square' },
-  link: { md: 'link', sf: 'link' },
   photo: { md: 'photo_camera', sf: 'camera' },
   info: { md: 'info', sf: 'info.circle' },
   warning: { md: 'error', sf: 'exclamationmark.circle' },
   check: { md: 'check_circle', sf: 'checkmark.circle' },
+  heart: { md: 'favorite', sf: 'heart' },
+  /** A bare tick, for inside a checkbox. */
+  tick: { md: 'check', sf: 'checkmark' },
+  add: { md: 'add', sf: 'plus' },
+  close: { md: 'close', sf: 'xmark' },
+  expand: { md: 'keyboard_arrow_down', sf: 'chevron.down' },
+  collapse: { md: 'keyboard_arrow_up', sf: 'chevron.up' },
+  settings: { md: 'settings', sf: 'gearshape' },
+  back: { md: 'arrow_back', sf: 'chevron.left' },
+  previous: { md: 'chevron_left', sf: 'chevron.left' },
+  next: { md: 'chevron_right', sf: 'chevron.right' },
+  /** A due date. */
+  due: { md: 'event', sf: 'calendar.badge.clock' },
+  /** Waiting on someone. */
+  waiting: { md: 'hourglass_top', sf: 'hourglass' },
+  /** Both of you agreed. */
+  finished: { md: 'done_all', sf: 'checkmark.circle.fill' },
+  comment: { md: 'chat_bubble', sf: 'bubble.left' },
+  send: { md: 'send', sf: 'paperplane.fill' },
+  /** The recycle bin, and taking something back out of it. */
+  bin: { md: 'delete', sf: 'trash' },
+  restore: { md: 'restore_from_trash', sf: 'arrow.uturn.backward' },
+  edit: { md: 'edit', sf: 'pencil' },
+  /** A place. */
+  place: { md: 'location_on', sf: 'mappin.and.ellipse' },
 } as const satisfies Record<string, { md: AndroidSymbol; sf: SFSymbol }>;
 
 export type AppIconName = keyof typeof ICONS;
@@ -31,11 +54,14 @@ export function iconSymbols(name: AppIconName) {
 type AppIconProps = {
   name: AppIconName;
   size?: number;
+  /** One of the theme's named colours. */
   color?: ThemeColor;
+  /** An exact colour (for example a candy accent's `strong` shade). Wins over `color`. */
+  tint?: string;
   style?: StyleProp<ViewStyle>;
 };
 
-export function AppIcon({ name, size = 24, color = 'text', style }: AppIconProps) {
+export function AppIcon({ name, size = 24, color = 'text', tint, style }: AppIconProps) {
   const theme = useTheme();
   const { md, sf } = ICONS[name];
 
@@ -43,7 +69,7 @@ export function AppIcon({ name, size = 24, color = 'text', style }: AppIconProps
     <SymbolView
       name={{ ios: sf, android: md, web: md }}
       size={size}
-      tintColor={theme[color]}
+      tintColor={tint ?? theme[color]}
       style={style}
     />
   );

@@ -1,24 +1,24 @@
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { AppIcon, type AppIconName } from '@/components/ui/app-icon';
-import { Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { type AppIconName } from '@/components/ui/app-icon';
+import { IconBadge } from '@/components/ui/icon-badge';
+import { Spacing, type AccentName } from '@/constants/theme';
 
 type EmptyStateProps = {
   icon: AppIconName;
+  /** The candy colour of the icon badge. */
+  tint?: AccentName;
   title: string;
   body: string;
 };
 
 /** What a screen or section shows before it has any content. */
-export function EmptyState({ icon, title, body }: EmptyStateProps) {
-  const theme = useTheme();
-
+export function EmptyState({ icon, tint = 'pink', title, body }: EmptyStateProps) {
   return (
     <View style={styles.wrapper}>
-      <View style={[styles.badge, { backgroundColor: theme.accentSoft }]}>
-        <AppIcon name={icon} size={28} color="accent" />
+      <View style={styles.badge}>
+        <IconBadge icon={icon} tint={tint} size={80} ring />
       </View>
       <ThemedText type="heading" style={styles.centered}>
         {title}
@@ -34,15 +34,10 @@ const styles = StyleSheet.create({
   wrapper: {
     alignItems: 'center',
     gap: Spacing.two,
-    paddingVertical: Spacing.five,
+    paddingVertical: Spacing.four,
     paddingHorizontal: Spacing.three,
   },
   badge: {
-    width: 64,
-    height: 64,
-    borderRadius: Radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginBottom: Spacing.two,
   },
   centered: {

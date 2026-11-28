@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 type TextFieldProps = TextInputProps & {
@@ -11,9 +11,11 @@ type TextFieldProps = TextInputProps & {
   error?: string | null;
   /** Quiet helper line under the field (hidden while an error shows). */
   hint?: string;
+  /** Leave the label off the screen (screen readers still read it). Use with a placeholder. */
+  hideLabel?: boolean;
 };
 
-export function TextField({ label, error, hint, style, onFocus, onBlur, ...inputProps }: TextFieldProps) {
+export function TextField({ label, error, hint, hideLabel = false, style, onFocus, onBlur, ...inputProps }: TextFieldProps) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
 
@@ -21,9 +23,11 @@ export function TextField({ label, error, hint, style, onFocus, onBlur, ...input
 
   return (
     <View style={styles.wrapper}>
-      <ThemedText type="label" themeColor="textSecondary">
-        {label}
-      </ThemedText>
+      {!hideLabel && (
+        <ThemedText type="label" themeColor="textSecondary" style={styles.inset}>
+          {label}
+        </ThemedText>
+      )}
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={theme.textSecondary}
@@ -37,18 +41,14 @@ export function TextField({ label, error, hint, style, onFocus, onBlur, ...input
           setFocused(false);
           onBlur?.(event);
         }}
-        style={[
-          styles.input,
-          { color: theme.text, backgroundColor: theme.backgroundElement, borderColor },
-          style,
-        ]}
+        style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundInput, borderColor }, style]}
       />
       {error ? (
-        <ThemedText type="small" themeColor="danger">
+        <ThemedText type="small" themeColor="danger" style={styles.inset}>
           {error}
         </ThemedText>
       ) : hint ? (
-        <ThemedText type="small" themeColor="textSecondary">
+        <ThemedText type="small" themeColor="textSecondary" style={styles.inset}>
           {hint}
         </ThemedText>
       ) : null}
@@ -60,11 +60,16 @@ const styles = StyleSheet.create({
   wrapper: {
     gap: Spacing.two,
   },
+  // Lines the label and helper text up with the text inside the rounded field.
+  inset: {
+    paddingHorizontal: Spacing.two,
+  },
   input: {
-    minHeight: 52,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Radius.medium,
-    borderWidth: 1,
+    minHeight: 54,
+    paddingHorizontal: 20,
+    borderRadius: Radius.pill,
+    borderWidth: 1.5,
+    fontFamily: Fonts.body,
     fontSize: 16,
   },
 });
