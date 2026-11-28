@@ -35,6 +35,12 @@
       ],
       "expo-sqlite",
       [
+        "expo-notifications",
+        {
+          "color": "#C2255C"
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "Bababoi opens your photo library so you can add photos to your journal.",

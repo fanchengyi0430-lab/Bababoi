@@ -8,6 +8,7 @@ import { ChipButton } from '@/components/ui/chip-button';
 import { IconBadge } from '@/components/ui/icon-badge';
 import { Notice } from '@/components/ui/notice';
 import { Radius, Spacing } from '@/constants/theme';
+import { NudgeButton } from '@/features/notifications/nudge-button';
 import { usePending, type PendingItem } from '@/features/pending/use-pending';
 import { useAccents, useTheme } from '@/hooks/use-theme';
 import { friendlyError } from '@/lib/errors';
@@ -20,7 +21,8 @@ const SHOWN_AT_FIRST = 4;
 /**
  * "Pending", at the top of Home: everything that takes both of you and that one of you has
  * already started. What waits for you comes first, each with a way to answer or to go and
- * look; what waits for your partner sits under it, folded away until asked for.
+ * look; what waits for your partner sits under it, folded away until asked for, each with a
+ * bell to nudge them about it.
  */
 export function PendingCard() {
   const { forYou, forPartner, loading } = usePending();
@@ -81,7 +83,7 @@ export function PendingCard() {
                 </ThemedText>
                 <AppIcon name={partnerOpen ? 'collapse' : 'expand'} size={20} color="textSecondary" />
               </Pressable>
-              {partnerOpen && <Group items={forPartner} onProblem={setProblem} />}
+              {partnerOpen && <Group items={forPartner} onProblem={setProblem} nudgeable />}
             </View>
           )}
         </>
@@ -94,9 +96,11 @@ type GroupProps = {
   label?: string;
   items: PendingItem[];
   onProblem: (problem: string | null) => void;
+  /** These wait for your partner: each gets a bell. */
+  nudgeable?: boolean;
 };
 
-function Group({ label, items, onProblem }: GroupProps) {
+function Group({ label, items, onProblem, nudgeable = false }: GroupProps) {
   const [all, setAll] = useState(false);
   const shown = all ? items : items.slice(0, SHOWN_AT_FIRST);
 
@@ -108,7 +112,7 @@ function Group({ label, items, onProblem }: GroupProps) {
         </ThemedText>
       )}
       {shown.map((item) => (
-        <Row key={item.key} item={item} onProblem={onProblem} />
+        <Row key={item.key} item={item} onProblem={onProblem} nudgeable={nudgeable} />
       ))}
       {items.length > SHOWN_AT_FIRST && (
         <ChipButton
@@ -122,7 +126,9 @@ function Group({ label, items, onProblem }: GroupProps) {
   );
 }
 
-function Row({ item, onProblem }: { item: PendingItem; onProblem: (problem: string | null) => void }) {
+type RowProps = { item: PendingItem; onProblem: (problem: string | null) => void; nudgeable: boolean };
+
+function Row({ item, onProblem, nudgeable }: RowProps) {
   const theme = useTheme();
   const [busy, setBusy] = useState(false);
   const { answer } = item;
@@ -158,9 +164,10 @@ function Row({ item, onProblem }: { item: PendingItem; onProblem: (problem: stri
             {item.detail}
           </ThemedText>
         </View>
-        {!answer && <AppIcon name="next" size={20} color="textSecondary" />}
+        {!answer && !nudgeable && <AppIcon name="next" size={20} color="textSecondary" />}
       </Pressable>
       {answer && <ChipButton title={answer.label} icon={answer.icon} tint={item.tint} onPress={run} loading={busy} />}
+      {nudgeable && <NudgeButton what={item.nudge.what} id={item.nudge.id} about={item.title} size={36} />}
     </View>
   );
 }

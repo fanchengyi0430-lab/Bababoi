@@ -11,6 +11,7 @@ import { type AppIconName } from '@/components/ui/app-icon';
 import { PillarTint, type AccentName } from '@/constants/theme';
 import { entryRemovalAsksOf, firstLine, heartsOf } from '@/features/journal/journal';
 import { useJournal, type JournalEntry } from '@/features/journal/journal-provider';
+import { type NudgeWhat } from '@/features/notifications/nudge';
 import { finishTicksOf, isFinished, projectRemovalAsksOf } from '@/features/projects/projects';
 import { useProjects } from '@/features/projects/projects-provider';
 import { removalAsksOf, ticksOf } from '@/features/todos/todos';
@@ -31,6 +32,8 @@ export type PendingItem = {
   at: string;
   /** Goes to the page where it can be looked at and answered. */
   open: () => void;
+  /** The thing it is about, for nudging your partner when it waits for them. */
+  nudge: { what: NudgeWhat; id: string };
   /** For your side only, and only where a yes is harmless: answers it right here. */
   answer?: { label: string; icon: AppIconName; run: () => Promise<void> };
 };
@@ -85,6 +88,7 @@ export function usePending(): Pending {
         detail: ticks.mine ? `To-do  ·  Your tick is on` : `To-do  ·  ${partner} ticked it. Yours finishes it`,
         at: todo.marked_done_at,
         open: () => router.navigate('/lists'),
+        nudge: { what: 'todo', id: todo.id },
         answer: ticks.mine
           ? undefined
           : {
@@ -115,6 +119,7 @@ export function usePending(): Pending {
           : `Finished to-do  ·  ${partner} asked to take it out of the journal`,
         at: todo.removal_asked_at,
         open: () => (day ? openDay(day) : router.navigate('/journal')),
+        nudge: { what: 'todo', id: todo.id },
       },
     });
   }
@@ -136,6 +141,7 @@ export function usePending(): Pending {
           detail: hearts.mine ? `${where}  ·  You picked it as a favourite` : `${where}  ·  ${partner} picked it as a favourite`,
           at: row.favourite_asked_at,
           open: () => openDay(row.entry_date),
+          nudge: { what: 'entry', id: row.id },
           answer: hearts.mine
             ? undefined
             : {
@@ -160,6 +166,7 @@ export function usePending(): Pending {
           detail: asks.mine ? `${where}  ·  You asked to remove it` : `${where}  ·  ${partner} asked to remove it`,
           at: row.removal_asked_at,
           open: () => openDay(row.entry_date),
+          nudge: { what: 'entry', id: row.id },
         },
       });
     }
@@ -181,6 +188,7 @@ export function usePending(): Pending {
           detail: ticks.mine ? 'Project  ·  Your "finished" tick is on' : `Project  ·  ${partner} ticked it as finished. Yours finishes it`,
           at: row.finish_asked_at,
           open: openIt,
+          nudge: { what: 'project', id: row.id },
           answer: ticks.mine
             ? undefined
             : {
@@ -205,6 +213,7 @@ export function usePending(): Pending {
           detail: asks.mine ? 'Project  ·  You asked to remove it' : `Project  ·  ${partner} asked to remove it`,
           at: row.removal_asked_at,
           open: openIt,
+          nudge: { what: 'project', id: row.id },
         },
       });
     }

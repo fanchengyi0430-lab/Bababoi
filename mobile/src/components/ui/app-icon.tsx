@@ -49,6 +49,9 @@ const ICONS = {
   note: { md: 'edit_note', sf: 'square.and.pencil' },
   /** Save a photo to this phone. */
   save: { md: 'download', sf: 'square.and.arrow.down' },
+  /** The bell that nudges your partner about something, and the same bell just rung. */
+  nudge: { md: 'notifications', sf: 'bell' },
+  nudged: { md: 'notifications_active', sf: 'bell.and.waves.left.and.right' },
   // Special days on the calendar
   birthday: { md: 'cake', sf: 'birthday.cake' },
   star: { md: 'star', sf: 'star' },

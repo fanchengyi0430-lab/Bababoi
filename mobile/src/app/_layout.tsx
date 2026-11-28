@@ -5,12 +5,16 @@ import { Nunito_700Bold } from '@expo-google-fonts/nunito/700Bold';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ThemedView } from '@/components/themed-view';
+import { ToastProvider } from '@/components/ui/toast';
 import { Colors } from '@/constants/theme';
 import { JournalProvider } from '@/features/journal/journal-provider';
+import { NotificationsProvider } from '@/features/notifications/notifications-provider';
 import { ProjectsProvider } from '@/features/projects/projects-provider';
 import { SpecialDaysProvider } from '@/features/special-days/special-days-provider';
 import { StickersProvider } from '@/features/stickers/stickers-provider';
@@ -20,6 +24,18 @@ import { SessionProvider, useSession } from '@/lib/session';
 
 // Keep the splash screen up until the fonts are in and we know whether someone is signed in.
 SplashScreen.preventAutoHideAsync();
+
+/**
+ * How a page opened over the tabs is shown on Android. A plain page makes Android put the tab
+ * screen away while the page is open and build it again on the way back, and until it is built
+ * there is only the empty window to show: a white flash before the slide. A see-through page
+ * leaves the tab screen in place underneath (the page covers it completely), so going back only
+ * has to slide the page off it.
+ * Every page opened over the tabs needs this, including one opened from another such page.
+ * iPhones keep plain pages: there the screen underneath is never put away, and plain pages keep
+ * the swipe back from the edge.
+ */
+const PAGE = Platform.OS === 'android' ? ({ presentation: 'transparentModal' } as const) : undefined;
 
 export default function RootLayout() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -35,6 +51,12 @@ export default function RootLayout() {
   });
   // If a font fails to load, carry on with the system font rather than hang on the splash screen.
   const fontsReady = fontsLoaded || fontError !== null;
+
+  // The window behind every screen takes the page colour, so wherever it shows through for a
+  // moment (the keyboard closing, a page still being drawn) it is pink and not white.
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(colors.background).catch(() => {});
+  }, [colors.background]);
 
   return (
     <ThemeProvider
@@ -58,7 +80,13 @@ export default function RootLayout() {
                 <SpecialDaysProvider>
                   {/* Reads the journal once for the stickers that fall behind every screen. */}
                   <StickersProvider>
-                    <RootNavigator fontsReady={fontsReady} />
+                    {/* Reminders, the phone's sign-up for your partner's doings, and taps on notifications. */}
+                    <NotificationsProvider>
+                      {/* Short messages shown over whatever page is open. */}
+                      <ToastProvider>
+                        <RootNavigator fontsReady={fontsReady} />
+                      </ToastProvider>
+                    </NotificationsProvider>
                   </StickersProvider>
                 </SpecialDaysProvider>
               </ProjectsProvider>
@@ -94,16 +122,15 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
   const needsSpace = status === 'needsSpace';
 
   return (
-    // Pages slide over one another, solid all the way. (Android's own way of going back fades
-    // both pages at once, and the empty window behind them flashes through.)
+    // Pages slide in from the right and back out to it, solid all the way.
     <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
       <Stack.Protected guard={inApp} redirectTo={needsSpace ? '/space' : '/sign-in'}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="settings" />
-        <Stack.Screen name="day/[date]" />
-        <Stack.Screen name="project/[id]" />
-        <Stack.Screen name="project/new" />
-        <Stack.Screen name="special-days" />
+        <Stack.Screen name="settings" options={PAGE} />
+        <Stack.Screen name="day/[date]" options={PAGE} />
+        <Stack.Screen name="project/[id]" options={PAGE} />
+        <Stack.Screen name="project/new" options={PAGE} />
+        <Stack.Screen name="special-days" options={PAGE} />
       </Stack.Protected>
       <Stack.Protected guard={needsSpace} redirectTo="/">
         <Stack.Screen name="(setup)" />

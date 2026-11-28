@@ -8,6 +8,7 @@ import { ExpandableText } from '@/components/ui/expandable-text';
 import { IconButton } from '@/components/ui/icon-button';
 import { Notice } from '@/components/ui/notice';
 import { PillarTint, Radius, Spacing, type AccentName } from '@/constants/theme';
+import { NudgeButton } from '@/features/notifications/nudge-button';
 import { TodoComments } from '@/features/todos/todo-comments';
 import { TodoEditor } from '@/features/todos/todo-editor';
 import {
@@ -154,6 +155,8 @@ export function TodoItem({ todo, place }: TodoItemProps) {
                 {todo.edited_at ? `\nEdited  ·  ${formatStamp(todo.edited_at)}` : ''}
               </ThemedText>
             </View>
+
+            <NudgeButton what="todo" id={todo.id} about={todo.title} />
 
             {canEditHere && <IconButton icon="edit" label={`Edit: ${todo.title}`} onPress={() => setEditing(true)} size={32} />}
 

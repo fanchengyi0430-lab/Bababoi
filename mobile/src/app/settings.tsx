@@ -1,4 +1,4 @@
-/** Settings: rename the shared space, change your own name, see your partner, sign out. */
+/** Settings: rename the shared space, change your own name, see your partner, choose your notifications, sign out. */
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -11,12 +11,15 @@ import { Notice } from '@/components/ui/notice';
 import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
+import { NotificationSettingsCard } from '@/features/notifications/notification-settings-card';
+import { useNotifications } from '@/features/notifications/notifications-provider';
 import { NAME_MAX_LENGTH, renameSpace, renameYourself } from '@/features/settings/names';
 import { friendlyError } from '@/lib/errors';
 import { useSession } from '@/lib/session';
 
 export default function SettingsScreen() {
   const { status, userId, space, members, refreshSpace, signOut } = useSession();
+  const notifications = useNotifications();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
 
@@ -36,6 +39,8 @@ export default function SettingsScreen() {
     setSignOutError(null);
     setSigningOut(true);
     try {
+      // A signed-out phone should stop hearing what your partner does.
+      await notifications.forgetThisPhone();
       await signOut();
     } catch (error) {
       setSignOutError(friendlyError(error));
@@ -105,6 +110,8 @@ export default function SettingsScreen() {
           <ThemedText themeColor="textSecondary">Your partner shows up here once you are both signed in.</ThemedText>
         )}
       </Card>
+
+      <NotificationSettingsCard />
 
       {signOutError && <Notice tone="error">{signOutError}</Notice>}
       <Button

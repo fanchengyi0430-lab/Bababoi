@@ -12,6 +12,7 @@ import { EntryNote } from '@/features/journal/entry-note';
 import { EntryPhotos } from '@/features/journal/entry-photos';
 import { entryRemovalAsksOf, heartsOf, JOURNAL_COMMENT_MAX_LENGTH } from '@/features/journal/journal';
 import { useJournal, type JournalEntry } from '@/features/journal/journal-provider';
+import { NudgeButton } from '@/features/notifications/nudge-button';
 import { usePhotoAdding } from '@/features/journal/use-photo-adding';
 import { TwoTicks } from '@/features/todos/two-ticks';
 import { useAccents } from '@/hooks/use-theme';
@@ -84,6 +85,7 @@ export function EntryCard({ entry }: { entry: JournalEntry }) {
           {addedBy ? `Added by ${addedBy}  ·  ` : 'Added  ·  '}
           {formatStamp(row.created_at)}
         </ThemedText>
+        <NudgeButton what="entry" id={row.id} about="this entry" />
         {/* Only your half of the asking: the entry stays until your partner agrees. */}
         {hasPartner && !removalAsked && (
           <IconButton icon="bin" label="Ask to remove this entry" onPress={() => askRemoval(true)} size={32} />

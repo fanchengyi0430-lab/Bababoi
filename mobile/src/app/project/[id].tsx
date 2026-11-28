@@ -10,6 +10,7 @@ import { Notice } from '@/components/ui/notice';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { PhotoViewer, type ViewerPhoto } from '@/features/journal/photo-viewer';
+import { NudgeButton } from '@/features/notifications/nudge-button';
 import { ProjectForm } from '@/features/projects/project-form';
 import { ProjectFinish, ProjectRemoval } from '@/features/projects/project-marks';
 import { ProjectSummary } from '@/features/projects/project-summary';
@@ -94,6 +95,7 @@ function ProjectPage({ project }: { project: Project }) {
             {row.name}
           </ThemedText>
         </View>
+        {!editing && <NudgeButton what="project" id={row.id} about={row.name} size={40} />}
         {!editing && <IconButton icon="edit" label="Edit this project" size={40} onPress={() => setEditing(true)} />}
       </View>
 

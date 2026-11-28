@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 
 import { AppIcon, type AppIconName } from '@/components/ui/app-icon';
-import { Radius } from '@/constants/theme';
+import { Radius, type ThemeColor } from '@/constants/theme';
 import { useGradients, useTheme } from '@/hooks/use-theme';
 
 type IconButtonProps = {
@@ -16,6 +16,8 @@ type IconButtonProps = {
    * quiet: just the icon, for small side actions inside a card.
    */
   variant?: 'filled' | 'soft' | 'quiet';
+  /** The icon's colour on a quiet button, when it should not be the usual grey. */
+  iconColor?: ThemeColor;
   size?: number;
   loading?: boolean;
   disabled?: boolean;
@@ -27,6 +29,7 @@ export function IconButton({
   label,
   onPress,
   variant = 'quiet',
+  iconColor = 'textSecondary',
   size = variant === 'filled' ? 54 : 36,
   loading = false,
   disabled = false,
@@ -67,7 +70,7 @@ export function IconButton({
         <AppIcon
           name={icon}
           size={Math.round(size * (variant === 'quiet' ? 0.56 : 0.48))}
-          color={filled ? 'onAccent' : variant === 'soft' ? 'accent' : 'textSecondary'}
+          color={filled ? 'onAccent' : variant === 'soft' ? 'accent' : iconColor}
         />
       )}
     </Pressable>
