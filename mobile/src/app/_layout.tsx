@@ -9,6 +9,8 @@ import { useEffect } from 'react';
 
 import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
+import { JournalProvider } from '@/features/journal/journal-provider';
+import { ProjectsProvider } from '@/features/projects/projects-provider';
 import { TodosProvider } from '@/features/todos/todos-provider';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -46,7 +48,11 @@ export default function RootLayout() {
       }}>
       <SessionProvider>
         <TodosProvider>
-          <RootNavigator fontsReady={fontsReady} />
+          <JournalProvider>
+            <ProjectsProvider>
+              <RootNavigator fontsReady={fontsReady} />
+            </ProjectsProvider>
+          </JournalProvider>
         </TodosProvider>
       </SessionProvider>
       <StatusBar style="auto" />
@@ -81,6 +87,9 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
       <Stack.Protected guard={inApp} redirectTo={needsSpace ? '/space' : '/sign-in'}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="day/[date]" />
+        <Stack.Screen name="project/[id]" />
+        <Stack.Screen name="project/new" />
       </Stack.Protected>
       <Stack.Protected guard={needsSpace} redirectTo="/">
         <Stack.Screen name="(setup)" />

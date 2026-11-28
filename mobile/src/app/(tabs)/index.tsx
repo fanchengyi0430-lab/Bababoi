@@ -1,4 +1,4 @@
-/** Shows the couple's space, the partner invitation, and a live summary of each part of the app. */
+/** Shows the couple's space, the partner invitation, what is pending between the two of you, and a live summary of each part of the app. */
 import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -10,18 +10,20 @@ import { IconButton } from '@/components/ui/icon-button';
 import { Notice } from '@/components/ui/notice';
 import { Screen } from '@/components/ui/screen';
 import { PillarTint, Spacing, type AccentName } from '@/constants/theme';
-import { removalAsksOf, todoState } from '@/features/todos/todos';
+import { pageSummary } from '@/features/journal/journal';
+import { useJournal } from '@/features/journal/journal-provider';
+import { PendingCard } from '@/features/pending/pending-card';
+import { percentOf } from '@/features/projects/projects';
+import { useProjects } from '@/features/projects/projects-provider';
 import { useTodos } from '@/features/todos/todos-provider';
+import { formatDay, todayKey } from '@/lib/dates';
 import { useSession } from '@/lib/session';
-import { countOf } from '@/lib/text';
 
 type Summary = {
   icon: AppIconName;
   tint: AccentName;
   title: string;
   body: string;
-  /** A second line that needs attention, shown in bold. */
-  alert?: string;
   /** The tab it opens. */
   href: Href;
 };
@@ -29,13 +31,28 @@ type Summary = {
 export default function HomeScreen() {
   const { status, userId, space, members } = useSession();
   const todos = useTodos();
+  const journal = useJournal();
+  const projects = useProjects();
   const partner = members.find((member) => member.id !== userId)?.displayName?.trim() || 'your partner';
   const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
-  const waitingForYou = todos.open.filter((todo) => todoState(todo, todos.meId) === 'waitingForYou').length;
-  const latestFinished = todos.finished[0];
-  // Finished to-dos your partner has asked to take out of the journal: that needs your say too.
-  const removalsForYou = todos.finished.filter((todo) => removalAsksOf(todo, todos.meId).theirs).length;
+  // What is on today's page of the journal so far, and failing that, the latest day with a page.
+  const todayPage = journal.dayOf(todayKey());
+  const onTodayPage = pageSummary({
+    entries: todayPage.entries.length,
+    photos: todayPage.photos.length,
+    notes: todayPage.notes,
+    comments: todayPage.comments,
+    todos: todos.finished.filter((todo) => todo.journal_date === todayPage.date).length,
+  });
+  const latestPage = [journal.daysWithContent[0], todos.finished[0]?.journal_date]
+    .filter((day): day is string => Boolean(day))
+    .sort()
+    .at(-1);
+
+  // The project touched most recently stands for the rest.
+  const leading = projects.active[0]?.row;
+  const underWay = projects.active.length;
 
   const summaries: Summary[] = [
     {
@@ -49,24 +66,36 @@ export default function HomeScreen() {
           : todos.open.length === 0
             ? 'Nothing on the list.'
             : `${todos.open.length} to do`,
-      alert: waitingForYou > 0 ? `${waitingForYou} waiting for your tick` : undefined,
       href: '/lists',
     },
     {
       icon: 'journal',
       tint: PillarTint.journal,
       title: 'Journal',
-      body: latestFinished
-        ? `${countOf(todos.finished.length, 'to-do', 'to-dos')} finished together. Latest: ${latestFinished.title}`
-        : 'Nothing yet. Finished to-dos land here.',
-      alert: removalsForYou > 0 ? `${countOf(removalsForYou, 'removal', 'removals')} waiting for your answer` : undefined,
+      body: journal.loading
+        ? 'Loading…'
+        : journal.error
+          ? 'Could not load the journal.'
+          : onTodayPage.length > 0
+            ? `Today: ${onTodayPage.join(', ')}`
+            : latestPage
+              ? `Nothing on today's page yet. Latest page: ${formatDay(latestPage)}`
+              : 'Nothing yet. Add a photo or a note to today.',
       href: '/journal',
     },
     {
       icon: 'projects',
       tint: PillarTint.projects,
       title: 'Projects',
-      body: 'No projects yet.',
+      body: projects.loading
+        ? 'Loading…'
+        : projects.error
+          ? 'Could not load the projects.'
+          : leading
+            ? `${underWay} under way  ·  ${leading.name} ${percentOf(leading.progress)}%`
+            : projects.finished.length > 0
+              ? `Nothing under way. ${projects.finished.length} finished together.`
+              : 'No projects yet. Start one together.',
       href: '/projects',
     },
   ];
@@ -97,18 +126,19 @@ export default function HomeScreen() {
       {members.length === 2 && (
         <ThemedText type="small" themeColor="textSecondary">You and {partner}</ThemedText>
       )}
-      {summaries.map(({ icon, tint, title, body, alert, href }) => (
+      {/* What takes both of you and is only half done: first, so it is not missed. */}
+      <PendingCard />
+      {summaries.map(({ icon, tint, title, body, href }) => (
         <Pressable
           key={title}
           accessibilityRole="button"
-          accessibilityLabel={`${title}. ${alert ? `${alert}. ` : ''}${body}`}
+          accessibilityLabel={`${title}. ${body}`}
           onPress={() => router.navigate(href)}
           style={({ pressed }) => pressed && styles.pressed}>
           <Card style={styles.summary}>
             <IconBadge icon={icon} tint={tint} />
             <View style={[styles.textGroup, styles.summaryText]}>
               <ThemedText type="heading">{title}</ThemedText>
-              {alert && <ThemedText type="smallBold" themeColor="accent">{alert}</ThemedText>}
               <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>{body}</ThemedText>
             </View>
             <AppIcon name="next" size={22} color="textSecondary" />

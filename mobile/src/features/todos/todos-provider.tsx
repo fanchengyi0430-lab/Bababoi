@@ -8,7 +8,6 @@
 
 import { createContext, use, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 
-import { type AccentName } from '@/constants/theme';
 import {
   binOf,
   COMMENT_ORDER,
@@ -32,9 +31,10 @@ import {
 } from '@/features/todos/todos';
 import { useLiveRows } from '@/lib/data/use-live-rows';
 import { addDays, todayKey } from '@/lib/dates';
+import { PREVIEW_ME, PREVIEW_PARTNER, usePeople, type People } from '@/lib/people';
 import { useSession } from '@/lib/session';
 
-export type Todos = {
+export type Todos = People & {
   /** On the to-do page: not finished and not in a bin. In no particular order (see `sortOpenTodos`). */
   open: TodoRow[];
   /** In the journal: both ticks on, most recently finished first. */
@@ -49,18 +49,6 @@ export type Todos = {
   loading: boolean;
   /** A plain sentence when the to-dos could not be loaded, otherwise null. */
   error: string | null;
-
-  /** The person using this phone ("you" in the wording). A stand-in while previewing. */
-  meId: string | null;
-  /** "you", the partner's name, or null when nobody is recorded. */
-  nameOf: (personId: string | null) => string | null;
-  /** The partner's name, for sentences like "Waiting for Ben". */
-  partnerName: string;
-  /** False until a second person has joined. Until then nothing can be finished: that takes two. */
-  hasPartner: boolean;
-  /** Each person's own colour. The same person has the same colour on both phones. */
-  myTint: AccentName;
-  partnerTint: AccentName;
 
   /** Each of these throws if the change could not be saved. */
   add: (todo: NewTodo) => Promise<void>;
@@ -87,7 +75,9 @@ export function useTodos(): Todos {
 }
 
 export function TodosProvider({ children }: PropsWithChildren) {
-  const { status, userId, space, members } = useSession();
+  const { status, space } = useSession();
+  const people = usePeople();
+  const { meId } = people;
   const preview = status === 'preview';
   const spaceId = status === 'ready' && space ? space.id : null;
 
@@ -100,21 +90,13 @@ export function TodosProvider({ children }: PropsWithChildren) {
   const comments = preview ? sampleComments : liveComments.rows;
   const freshlyFinished = useJustFinished(todos);
 
-  const meId = preview ? PREVIEW_ME : userId;
-  const partner = members.find((member) => member.id !== userId);
-  const partnerName = partner?.displayName?.trim() || 'your partner';
-  const hasPartner = preview || members.length > 1;
-
-  // Members come in the order they joined: the first is pink, the second lilac.
-  const myTint: AccentName = members.findIndex((member) => member.id === userId) === 1 ? 'lilac' : 'pink';
-  const partnerTint: AccentName = myTint === 'pink' ? 'lilac' : 'pink';
-
   const onPages = todos.filter((todo) => !todo.removed_at);
   const finished = onPages
     .filter((todo) => todo.finished_at)
     .sort((a, b) => (b.finished_at ?? '').localeCompare(a.finished_at ?? ''));
 
   const shared = {
+    ...people,
     open: onPages.filter((todo) => !todo.finished_at),
     finished,
     justFinished: finished.filter((todo) => freshlyFinished.has(todo.id)),
@@ -122,12 +104,6 @@ export function TodosProvider({ children }: PropsWithChildren) {
     journalBin: binOf(todos, true),
     commentsFor: (todoId: string) =>
       comments.filter((comment) => comment.todo_id === todoId).sort((a, b) => a.created_at.localeCompare(b.created_at)),
-    meId,
-    nameOf: (personId: string | null) => (!personId ? null : personId === meId ? 'you' : partnerName),
-    partnerName,
-    hasPartner,
-    myTint,
-    partnerTint,
   };
 
   /** Changes one to-do in a list, leaving the others alone. */
@@ -315,10 +291,6 @@ function useJustFinished(todos: TodoRow[]): ReadonlySet<string> {
 // ---------------------------------------------------------------------------
 // Samples for preview mode
 // ---------------------------------------------------------------------------
-
-/** Stand-ins for the two people while previewing. */
-const PREVIEW_ME = 'preview-you';
-const PREVIEW_PARTNER = 'preview-partner';
 
 let sampleCount = 0;
 

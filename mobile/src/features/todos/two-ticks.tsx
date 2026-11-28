@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-
 import { ThemedText } from '@/components/themed-text';
 import { AppIcon, type AppIconName } from '@/components/ui/app-icon';
+import { SolidHeart as Heart, SolidStar } from '@/components/ui/solid-shapes';
 import { Radius, Spacing, type AccentName } from '@/constants/theme';
 import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { useAccents, useTheme } from '@/hooks/use-theme';
@@ -11,22 +10,25 @@ import { useAccents, useTheme } from '@/hooks/use-theme';
 // Phones run these on the graphics thread; a browser has no such thing.
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
+export type TwoTicksKind = 'done' | 'remove' | 'favourite';
+
 /** One person's mark: the word under it, their colour, and whether it is on. */
 export type TickSide = { label: string; tint: AccentName; on: boolean };
 
 type TwoTicksProps = {
   /**
    * done: two ticks joined by a heart, for finishing a to-do.
-   * remove: two bins, for agreeing to take a finished to-do out of the journal.
+   * remove: two bins, for agreeing to take something out of the journal.
+   * favourite: two hearts joined by a star, for picking a journal entry as a favourite.
    */
-  kind: 'done' | 'remove';
+  kind: TwoTicksKind;
   /** The person holding the phone, drawn on the left. */
   me: TickSide;
   /** Their partner, on the right. Their mark can only be looked at. */
   partner: TickSide;
   /** Switches your own mark on or off. Leave out when nothing can be changed any more. */
   onToggleMine?: () => void;
-  /** The to-do's title, so a screen reader can say what the marks are about. */
+  /** What the marks are about (a to-do's title, say), so a screen reader can say so. */
   about: string;
   size?: 'regular' | 'compact';
 };
@@ -37,6 +39,13 @@ const SIZES = {
 } as const;
 
 const LINK_THICKNESS = 5;
+
+/** What each person's mark is drawn as. */
+const MARK_ICONS: Record<TwoTicksKind, AppIconName | 'solidHeart'> = {
+  done: 'tick',
+  remove: 'bin',
+  favourite: 'solidHeart',
+};
 
 /**
  * Two marks, one for each of you, that both have to be on. Yours is the one you tap; your
@@ -51,8 +60,8 @@ export function TwoTicks({ kind, me, partner, onToggleMine, about, size = 'regul
   const theme = useTheme();
   const { mark, centre } = SIZES[size];
   const both = me.on && partner.on;
-  const icon: AppIconName = kind === 'done' ? 'tick' : 'bin';
-  const what = kind === 'done' ? 'tick' : 'request to remove';
+  const icon = MARK_ICONS[kind];
+  const what = kind === 'done' ? 'tick' : kind === 'favourite' ? 'heart' : 'request to remove';
 
   return (
     <View style={[styles.band, { backgroundColor: theme.backgroundInput, borderColor: both ? theme.accent : theme.border }]}>
@@ -79,7 +88,7 @@ export function TwoTicks({ kind, me, partner, onToggleMine, about, size = 'regul
 }
 
 type MarkProps = {
-  icon: AppIconName;
+  icon: AppIconName | 'solidHeart';
   side: TickSide;
   diameter: number;
   /** A slow ring around it: the other person is waiting for this one. */
@@ -177,12 +186,18 @@ function Mark({ icon, side, diameter, inviting, onPress, spokenLabel }: MarkProp
               transform: [{ scale }],
             },
           ]}>
-          <AppIcon
-            name={icon}
-            size={Math.round(diameter * 0.5)}
-            tint={on ? theme.backgroundElement : strong}
-            style={on ? undefined : styles.ghost}
-          />
+          {icon === 'solidHeart' ? (
+            <View style={on ? undefined : styles.ghost}>
+              <Heart size={Math.round(diameter * 0.5)} colour={on ? theme.backgroundElement : strong} />
+            </View>
+          ) : (
+            <AppIcon
+              name={icon}
+              size={Math.round(diameter * 0.5)}
+              tint={on ? theme.backgroundElement : strong}
+              style={on ? undefined : styles.ghost}
+            />
+          )}
         </Animated.View>
       </View>
       <ThemedText type="smallBold" numberOfLines={1} style={{ color: strong }}>
@@ -273,7 +288,7 @@ const SPARKS = [
 ] as const;
 
 type CentreProps = {
-  kind: 'done' | 'remove';
+  kind: TwoTicksKind;
   /** Both marks are on. */
   lit: boolean;
   box: number;
@@ -282,7 +297,10 @@ type CentreProps = {
   sparkTints: readonly [AccentName, AccentName];
 };
 
-/** The middle, where the two lines meet: a heart for "done" (it beats when you have both ticked), a bin for removing. */
+/**
+ * The middle, where the two lines meet: a heart for "done" and a star for a favourite (they
+ * beat when you have both tapped), a bin for removing.
+ */
 function Centre({ kind, lit, box, top, sparkTints }: CentreProps) {
   const theme = useTheme();
   const accents = useAccents();
@@ -297,7 +315,7 @@ function Centre({ kind, lit, box, top, sparkTints }: CentreProps) {
       return;
     }
     wasLit.current = lit;
-    if (!lit || reduceMotion || kind !== 'done') {
+    if (!lit || reduceMotion || kind === 'remove') {
       return;
     }
 
@@ -317,11 +335,11 @@ function Centre({ kind, lit, box, top, sparkTints }: CentreProps) {
     };
   }, [beat, burst, kind, lit, reduceMotion]);
 
-  const litColour = kind === 'done' ? theme.accent : accents.peach.strong;
+  const litColour = kind === 'remove' ? accents.peach.strong : theme.accent;
 
   return (
     <View style={[styles.centre, { width: box, height: box, marginTop: top }]} aria-hidden>
-      {kind === 'done' &&
+      {kind !== 'remove' &&
         SPARKS.map(({ angle, far }, index) => {
           const radians = (angle * Math.PI) / 180;
           return (
@@ -345,23 +363,13 @@ function Centre({ kind, lit, box, top, sparkTints }: CentreProps) {
       <Animated.View style={{ transform: [{ scale: beat }] }}>
         {kind === 'done' ? (
           <Heart size={box - 4} colour={lit ? litColour : theme.border} />
+        ) : kind === 'favourite' ? (
+          <SolidStar size={box} colour={lit ? litColour : theme.border} />
         ) : (
           <AppIcon name="bin" size={box - 4} tint={lit ? litColour : theme.border} />
         )}
       </Animated.View>
     </View>
-  );
-}
-
-/** A solid heart. (The icon set's heart is only an outline, which reads as "not lit".) */
-function Heart({ size, colour }: { size: number; colour: string }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path
-        fill={colour}
-        d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
-      />
-    </Svg>
   );
 }
 

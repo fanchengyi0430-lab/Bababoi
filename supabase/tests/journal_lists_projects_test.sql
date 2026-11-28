@@ -5,7 +5,7 @@
 -- database rolls back every test row, including the file metadata.
 --
 -- A passing run ends with:  BABABOI MILESTONE 1 TEST: all N checks passed.
--- On the local test database N is 102. On a real Supabase project it is 100, with 2 skipped:
+-- On the local test database N is 100. On a real Supabase project it is 98, with 2 skipped:
 -- Supabase refuses SQL deletes on its file table, so the two file-delete checks cannot run there.
 
 do $test$
@@ -73,14 +73,13 @@ begin
   perform public.join_couple(code);
 
   -- ===== Journal entries =====
-  -- The app never writes the journal_entries table itself: it calls save_journal_entry (write
-  -- the day's note) and open_journal_entry (get the day's page, blank if new). Each save says
-  -- which revision of the note it was looking at; 0 means "no entry, or a blank page".
+  -- The app creates entries with create_journal_entry and edits their notes with save_journal_note.
+  -- Each save names the entry and the revision the caller saw.
 
   perform set_config('request.jwt.claims', json_build_object('sub', ada, 'role', 'authenticated')::text, true);
 
   -- 1. Ada creates the shared entry with her name on both stamps; a first save is revision 1.
-  entry := public.save_journal_entry(journal_day, 'hello');
+  entry := public.create_journal_entry(journal_day, 'hello');
   entry_key := entry.id;
   first_stamp := entry.updated_at;
   if entry_key is not null and first_stamp is not null and entry.entry_date = journal_day
@@ -98,7 +97,7 @@ begin
   if entry.body = 'hello' and entry.revision = 1 then passed := passed + 1; else failures := array_append(failures, '2a Ben reads the entry Ada saved'); end if;
 
   -- 2b. Ben saves against the revision he saw and becomes the last editor.
-  entry := public.save_journal_entry(journal_day, 'Ben was here', 1);
+  entry := public.save_journal_note(entry_key, 'Ben was here', 1);
   if entry.id = entry_key and entry.body = 'Ben was here' and entry.created_by = ada
      and entry.updated_by = ben and entry.revision = 2 and entry.updated_at >= first_stamp then
     passed := passed + 1;
@@ -109,7 +108,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', ada, 'role', 'authenticated')::text, true);
 
   -- 2c. Ada saving the note with its words unchanged does not make her its last editor.
-  entry := public.save_journal_entry(journal_day, 'Ben was here', 2);
+  entry := public.save_journal_note(entry_key, 'Ben was here', 2);
   if entry.revision = 2 and entry.updated_by = ben then
     passed := passed + 1;
   else
@@ -119,7 +118,7 @@ begin
   -- 3a. A stale save (Ada still looking at revision 1) raises BB409.
   raised := false;
   begin
-    perform public.save_journal_entry(journal_day, 'Another draft', 1);
+    perform public.save_journal_note(entry_key, 'Another draft', 1);
     failures := array_append(failures, '3a A stale save raises BB409 (save succeeded)');
   exception
     when sqlstate 'BB409' then raised := true;
@@ -136,34 +135,34 @@ begin
     failures := array_append(failures, '3b Ada still reads the words Ben saved after her stale save');
   end if;
 
-  -- 4a. Saving a written day as if it were blank (no revision given) raises BB409.
+  -- 4a. Saving a written note as if it were blank (no revision given) raises BB409.
   raised := false;
   begin
-    perform public.save_journal_entry(journal_day, 'Another draft');
-    failures := array_append(failures, '4a Saving a written day with no revision raises BB409 (save succeeded)');
+    perform public.save_journal_note(entry_key, 'Another draft');
+    failures := array_append(failures, '4a Saving a written note with no revision raises BB409 (save succeeded)');
   exception
     when sqlstate 'BB409' then raised := true;
     when others then
-      failures := array_append(failures, format('4a Saving a written day with no revision raises BB409 (got %s: %s)', sqlstate, sqlerrm));
+      failures := array_append(failures, format('4a Saving a written note with no revision raises BB409 (got %s: %s)', sqlstate, sqlerrm));
   end;
   if raised then passed := passed + 1; end if;
 
   -- 4b. The same with an explicit null revision.
   raised := false;
   begin
-    perform public.save_journal_entry(journal_day, 'Another draft', null);
-    failures := array_append(failures, '4b Saving a written day with a null revision raises BB409 (save succeeded)');
+    perform public.save_journal_note(entry_key, 'Another draft', null);
+    failures := array_append(failures, '4b Saving a written note with a null revision raises BB409 (save succeeded)');
   exception
     when sqlstate 'BB409' then raised := true;
     when others then
-      failures := array_append(failures, format('4b Saving a written day with a null revision raises BB409 (got %s: %s)', sqlstate, sqlerrm));
+      failures := array_append(failures, format('4b Saving a written note with a null revision raises BB409 (got %s: %s)', sqlstate, sqlerrm));
   end;
   if raised then passed := passed + 1; end if;
 
   -- 4c. A revision the note has not reached yet raises BB409 too.
   raised := false;
   begin
-    perform public.save_journal_entry(journal_day, 'Another draft', 99);
+    perform public.save_journal_note(entry_key, 'Another draft', 99);
     failures := array_append(failures, '4c Saving against a revision that does not exist raises BB409 (save succeeded)');
   exception
     when sqlstate 'BB409' then raised := true;
@@ -172,36 +171,19 @@ begin
   end;
   if raised then passed := passed + 1; end if;
 
-  -- 5a. Opening a day with no entry makes a blank page at revision 0, started by whoever opened it.
-  blank := public.open_journal_entry(journal_day + 10);
+  -- 5a. Ada creates a blank entry at revision 0.
+  blank := public.create_journal_entry(journal_day + 10);
   if blank.id is not null and blank.id <> entry_key and blank.entry_date = journal_day + 10 and blank.body = ''
      and blank.revision = 0 and blank.couple_id = space_one and blank.created_by = ada then
     passed := passed + 1;
   else
-    failures := array_append(failures, format('5a Opening a new day makes a blank page at revision 0 (got revision %s)', blank.revision));
-  end if;
-
-  -- 5b. Opening a day that already has an entry returns that entry untouched.
-  entry := public.open_journal_entry(journal_day);
-  if entry.id = entry_key and entry.body = 'Ben was here' and entry.revision = 2 and entry.updated_by = ben then
-    passed := passed + 1;
-  else
-    failures := array_append(failures, '5b Opening a written day returns it untouched');
+    failures := array_append(failures, format('5a Creating a blank entry starts it at revision 0 (got revision %s)', blank.revision));
   end if;
 
   perform set_config('request.jwt.claims', json_build_object('sub', ben, 'role', 'authenticated')::text, true);
 
-  -- 5c. Ben opening the blank page gets the same page, not a second one.
-  entry := public.open_journal_entry(journal_day + 10);
-  select count(*) into n from public.journal_entries where entry_date = journal_day + 10;
-  if entry.id = blank.id and entry.revision = 0 and entry.created_by = ada and n = 1 then
-    passed := passed + 1;
-  else
-    failures := array_append(failures, format('5c Opening a blank page twice gives the same page (rows for the day: %s)', n));
-  end if;
-
   -- 5d. Ben writes on the blank page: revision 1, and he is its last editor.
-  entry := public.save_journal_entry(journal_day + 10, 'Ben wrote first', 0);
+  entry := public.save_journal_note(blank.id, 'Ben wrote first', 0);
   if entry.id = blank.id and entry.body = 'Ben wrote first' and entry.revision = 1
      and entry.created_by = ada and entry.updated_by = ben then
     passed := passed + 1;
@@ -214,7 +196,7 @@ begin
   -- 5e. Ada, who also saw the page blank, is refused and Ben's words stay.
   raised := false;
   begin
-    perform public.save_journal_entry(journal_day + 10, 'Ada wrote second', 0);
+    perform public.save_journal_note(blank.id, 'Ada wrote second', 0);
     failures := array_append(failures, '5e Two people writing on the same blank page: the second is refused (save succeeded)');
   exception
     when sqlstate 'BB409' then raised := true;
@@ -228,20 +210,22 @@ begin
     failures := array_append(failures, format('5e The first writer keeps their words after the refused save (got %L)', code));
   end if;
 
-  -- 5f. Either member can remove an entry.
-  delete from public.journal_entries where id = blank.id;
-  get diagnostics n = row_count;
-  if n = 1 then passed := passed + 1; else failures := array_append(failures, format('5f Ada removes the entry Ben wrote on (got %s)', n)); end if;
-
+  -- 5f. Ada asks for removal and Ben agrees.
+  perform public.set_journal_entry_removal(blank.id, true);
   perform set_config('request.jwt.claims', json_build_object('sub', ben, 'role', 'authenticated')::text, true);
+  if public.set_journal_entry_removal(blank.id, true) = '{"removed": true, "paths": []}'::jsonb then
+    passed := passed + 1;
+  else
+    failures := array_append(failures, '5f Ada and Ben together remove the entry Ben wrote on');
+  end if;
 
-  -- 5g. Ben saving against the entry Ada just removed is refused, and no half-made entry is left behind.
+  -- 5g. Saving the removed entry fails and leaves no new entry behind.
   raised := false;
   begin
-    perform public.save_journal_entry(journal_day + 10, 'Ben again', 1);
+    perform public.save_journal_note(blank.id, 'Ben again', 1);
     failures := array_append(failures, '5g Saving onto a removed entry is refused (save succeeded)');
   exception
-    when sqlstate 'BB409' then raised := true;
+    when raise_exception then raised := true;
     when others then
       failures := array_append(failures, format('5g Saving onto a removed entry is refused (got %s: %s)', sqlstate, sqlerrm));
   end;
@@ -333,20 +317,23 @@ begin
   if n = 0 then passed := passed + 1; else failures := array_append(failures, format('8a Cat sees none of the other space''s journal entries (got %s)', n)); end if;
 
   -- 8b. Cat cannot delete Ada's entry.
-  delete from public.journal_entries where id = entry_key;
-  get diagnostics n = row_count;
-  if n = 0 then passed := passed + 1; else failures := array_append(failures, format('8b Cat cannot delete the other space''s entry (got %s)', n)); end if;
-
-  -- 8c. Cat saving the same day, even quoting Ada's revision, cannot reach Ada's entry.
   raised := false;
   begin
-    perform public.save_journal_entry(journal_day, 'Cat overwrites', 2);
+    delete from public.journal_entries where id = entry_key;
+  exception when insufficient_privilege then raised := true;
+  end;
+  if raised then passed := passed + 1; else failures := array_append(failures, '8b Cat cannot directly delete the other space''s entry'); end if;
+
+  -- 8c. Cat cannot save Ada's entry, even quoting its revision.
+  raised := false;
+  begin
+    perform public.save_journal_note(entry_key, 'Cat overwrites', 2);
   exception when others then raised := true;
   end;
   if raised then passed := passed + 1; else failures := array_append(failures, '8c Cat saving with the other space''s revision is refused'); end if;
 
   -- 8d. Cat saves a separate entry for the same day.
-  entry := public.save_journal_entry(journal_day, 'A different journal');
+  entry := public.create_journal_entry(journal_day, 'A different journal');
   if entry.id <> entry_key and entry.couple_id = space_two and entry.entry_date = journal_day
      and entry.created_by = cat and entry.body = 'A different journal' and entry.revision = 1 then
     passed := passed + 1;
@@ -354,12 +341,12 @@ begin
     failures := array_append(failures, '8d Cat saves a separate entry for the same day');
   end if;
 
-  -- 8e. Cat opening that day gets her own space's page.
-  blank := public.open_journal_entry(journal_day);
-  if blank.id = entry.id and blank.couple_id = space_two then
+  -- 8e. Cat can start a second entry on that day in her own space.
+  blank := public.create_journal_entry(journal_day);
+  if blank.id <> entry.id and blank.couple_id = space_two and blank.entry_date = journal_day then
     passed := passed + 1;
   else
-    failures := array_append(failures, '8e Cat opening the same day gets her own page');
+    failures := array_append(failures, '8e Cat creates a second entry in her space on the same day');
   end if;
 
   perform set_config('request.jwt.claims', json_build_object('sub', ada, 'role', 'authenticated')::text, true);
@@ -377,18 +364,18 @@ begin
   -- 9a. Eve needs a space to save a journal entry.
   raised := false;
   begin
-    perform public.save_journal_entry(journal_day, 'My note');
+    perform public.save_journal_note(entry_key, 'My note', 2);
   exception when others then raised := true;
   end;
   if raised then passed := passed + 1; else failures := array_append(failures, '9a Eve needs a space to save a journal entry'); end if;
 
-  -- 9b. Eve needs a space to open a journal page.
+  -- 9b. Eve needs a space to create a journal entry.
   raised := false;
   begin
-    perform public.open_journal_entry(journal_day);
+    perform public.create_journal_entry(journal_day);
   exception when others then raised := true;
   end;
-  if raised then passed := passed + 1; else failures := array_append(failures, '9b Eve needs a space to open a journal page'); end if;
+  if raised then passed := passed + 1; else failures := array_append(failures, '9b Eve needs a space to create a journal entry'); end if;
 
   -- 9c. Eve sees no journal entries at all.
   select count(*) into n from public.journal_entries;
@@ -408,18 +395,18 @@ begin
   -- 10b. A signed-out visitor cannot save a journal entry.
   raised := false;
   begin
-    perform public.save_journal_entry(journal_day, 'Visitor');
+    perform public.save_journal_note(entry_key, 'Visitor', 2);
   exception when others then raised := true;
   end;
   if raised then passed := passed + 1; else failures := array_append(failures, '10b A signed-out visitor cannot save a journal entry'); end if;
 
-  -- 10c. A signed-out visitor cannot open a journal page.
+  -- 10c. A signed-out visitor cannot create a journal entry.
   raised := false;
   begin
-    perform public.open_journal_entry(journal_day);
+    perform public.create_journal_entry(journal_day);
   exception when others then raised := true;
   end;
-  if raised then passed := passed + 1; else failures := array_append(failures, '10c A signed-out visitor cannot open a journal page'); end if;
+  if raised then passed := passed + 1; else failures := array_append(failures, '10c A signed-out visitor cannot create a journal entry'); end if;
 
   -- ===== Photos =====
 
@@ -598,10 +585,14 @@ begin
   select count(*) into n from public.journal_comments where entry_id = entry_key and id = ben_comment.id;
   if n = 1 then passed := passed + 1; else failures := array_append(failures, format('18b Ben''s comment still belongs to the entry before deletion (got %s)', n)); end if;
 
-  -- 18c. Ada deletes the shared entry.
-  delete from public.journal_entries where id = entry_key;
-  get diagnostics n = row_count;
-  if n = 1 then passed := passed + 1; else failures := array_append(failures, format('18c Ada deletes the shared entry (got %s)', n)); end if;
+  -- 18c. Ada and Ben remove the shared entry together.
+  perform public.set_journal_entry_removal(entry_key, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', ben, 'role', 'authenticated')::text, true);
+  if public.set_journal_entry_removal(entry_key, true) -> 'removed' = 'true'::jsonb then
+    passed := passed + 1;
+  else
+    failures := array_append(failures, '18c Ada and Ben remove the shared entry together');
+  end if;
 
   perform set_config('role', 'none', true);
 
@@ -852,16 +843,24 @@ begin
   select count(*) into n from public.project_updates where project_id = set_key;
   if n = 3 then passed := passed + 1; else failures := array_append(failures, format('41d The set project still has its two values and one note before deletion (got %s)', n)); end if;
 
-  -- 41e. Ada deletes the set project.
-  delete from public.projects where id = set_key;
-  get diagnostics n = row_count;
-  if n = 1 then passed := passed + 1; else failures := array_append(failures, format('41e Ada deletes the set project (got %s)', n)); end if;
+  -- 41e. The set project stays when Ada asks to remove it.
+  perform public.set_project_removal(set_key, true);
+  if exists (select 1 from public.projects where id = set_key and removal_asked_by = ada) then
+    passed := passed + 1;
+  else
+    failures := array_append(failures, '41e The set project stays with Ada''s removal request');
+  end if;
 
+  -- 41f. Ben agrees. The table owner sees neither the set project nor its updates.
+  perform set_config('request.jwt.claims', json_build_object('sub', ben, 'role', 'authenticated')::text, true);
+  perform public.set_project_removal(set_key, true);
   perform set_config('role', 'none', true);
-
-  -- 41f. Deleting the set project removes its updates for the table owner.
-  select count(*) into n from public.project_updates where project_id = set_key;
-  if n = 0 then passed := passed + 1; else failures := array_append(failures, format('41f Deleting the set project removes its updates for the table owner (got %s)', n)); end if;
+  if not exists (select 1 from public.projects where id = set_key)
+     and not exists (select 1 from public.project_updates where project_id = set_key) then
+    passed := passed + 1;
+  else
+    failures := array_append(failures, '41f Ben''s agreement removes the set project and its updates');
+  end if;
 
   -- ===== Files =====
 

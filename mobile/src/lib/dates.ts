@@ -103,6 +103,17 @@ export function formatLongDay(key: DateKey): string {
   });
 }
 
+/** "Friday, Nov 27": a whole weekday with a short month, for a page title (the year is added when it is not this year). */
+export function formatTitleDay(key: DateKey): string {
+  const date = fromDateKey(key);
+  return date.toLocaleDateString(undefined, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    year: date.getFullYear() === thisYear() ? undefined : 'numeric',
+  });
+}
+
 /** "December" (or "December 2027" when it is not this year). */
 export function formatMonth(key: DateKey, alwaysWithYear = false): string {
   const date = fromDateKey(key);
@@ -122,4 +133,21 @@ export function formatStamp(iso: string): string {
     hour: 'numeric',
     minute: '2-digit',
   });
+}
+
+/** True for a real calendar day written as 'YYYY-MM-DD' (so not '2026-02-31', and not any other text). */
+export function isDateKey(text: string): text is DateKey {
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) && toDateKey(fromDateKey(text)) === text;
+}
+
+/** "Today", "Yesterday", or null for any other day. */
+export function relativeDayWord(key: DateKey): string | null {
+  const today = todayKey();
+  if (key === today) {
+    return 'Today';
+  }
+  if (key === addDays(today, -1)) {
+    return 'Yesterday';
+  }
+  return null;
 }

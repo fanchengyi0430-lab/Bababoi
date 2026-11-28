@@ -42,6 +42,11 @@ const ICONS = {
   edit: { md: 'edit', sf: 'pencil' },
   /** A place. */
   place: { md: 'location_on', sf: 'mappin.and.ellipse' },
+  // The journal
+  addPhoto: { md: 'add_photo_alternate', sf: 'photo.badge.plus' },
+  note: { md: 'edit_note', sf: 'square.and.pencil' },
+  /** Save a photo to this phone. */
+  save: { md: 'download', sf: 'square.and.arrow.down' },
 } as const satisfies Record<string, { md: AndroidSymbol; sf: SFSymbol }>;
 
 export type AppIconName = keyof typeof ICONS;
