@@ -55,6 +55,33 @@ export function endOfMonth(key: DateKey): DateKey {
   return toDateKey(new Date(date.getFullYear(), date.getMonth() + 1, 0));
 }
 
+/** The day with that year, month (1 to 12) and day of the month. */
+export function dateKeyOf(year: number, month: number, day: number): DateKey {
+  return `${String(year).padStart(4, '0')}-${pad(month)}-${pad(day)}`;
+}
+
+/** How many days a month (1 to 12) has in a given year. */
+export function daysInMonth(year: number, month: number): number {
+  return new Date(year, month, 0).getDate();
+}
+
+/** How many days from one day to another: 1 from today to tomorrow, negative going back. */
+export function daysBetween(from: DateKey, to: DateKey): number {
+  // Rounded, because a day is 23 or 25 hours long when the clocks change.
+  return Math.round((fromDateKey(to).getTime() - fromDateKey(from).getTime()) / 86_400_000);
+}
+
+/** The twelve month names in order: "Jan" … "Dec", or "January" … "December". */
+export function monthNames(length: 'short' | 'long' = 'short'): string[] {
+  return Array.from({ length: 12 }, (_, index) => new Date(2023, index, 1).toLocaleDateString(undefined, { month: length }));
+}
+
+/** A day of the year without a year: "March 14". */
+export function formatMonthDay(month: number, day: number): string {
+  // 2024 had a 29 February, so every day of the year can be written.
+  return new Date(2024, month - 1, day).toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
+}
+
 /** The weeks to draw for a month: whole weeks, so the first and last may include neighbouring days. */
 export function weeksOfMonth(monthKey: DateKey): DateKey[][] {
   const last = endOfMonth(monthKey);

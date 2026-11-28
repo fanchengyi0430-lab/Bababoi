@@ -93,16 +93,21 @@ export const PillarTint = {
   projects: 'sky',
 } as const satisfies Record<string, AccentName>;
 
-/** Colour stops for the two gradients: the page background (top to bottom) and the main button. */
+/**
+ * Colour stops for the gradients: the page background (top to bottom), the main button, and the
+ * candy ring around a favourite.
+ */
 export const Gradients = {
   light: {
     // Pink at the top, easing into a warm cream at the bottom.
     background: ['#FFC9DD', '#FFE1EA', '#FFF1E2'],
     button: ['#FFA3C2', '#FF7FAC'],
+    favourite: ['#FF8FB8', '#FFD27A', '#B9A4FF'],
   },
   dark: {
     background: ['#3A1D2D', '#28151F', '#1C1019'],
     button: ['#FF9CC0', '#F272A2'],
+    favourite: ['#FF9CC0', '#FFD97A', '#C9B8FF'],
   },
 } as const;
 

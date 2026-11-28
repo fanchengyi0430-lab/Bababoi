@@ -6,11 +6,14 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
 import { JournalProvider } from '@/features/journal/journal-provider';
 import { ProjectsProvider } from '@/features/projects/projects-provider';
+import { SpecialDaysProvider } from '@/features/special-days/special-days-provider';
+import { StickersProvider } from '@/features/stickers/stickers-provider';
 import { TodosProvider } from '@/features/todos/todos-provider';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -46,15 +49,23 @@ export default function RootLayout() {
           primary: colors.accent,
         },
       }}>
-      <SessionProvider>
-        <TodosProvider>
-          <JournalProvider>
-            <ProjectsProvider>
-              <RootNavigator fontsReady={fontsReady} />
-            </ProjectsProvider>
-          </JournalProvider>
-        </TodosProvider>
-      </SessionProvider>
+      {/* Swipes (turning the calendar's month) are only noticed inside this root. */}
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <SessionProvider>
+          <TodosProvider>
+            <JournalProvider>
+              <ProjectsProvider>
+                <SpecialDaysProvider>
+                  {/* Reads the journal once for the stickers that fall behind every screen. */}
+                  <StickersProvider>
+                    <RootNavigator fontsReady={fontsReady} />
+                  </StickersProvider>
+                </SpecialDaysProvider>
+              </ProjectsProvider>
+            </JournalProvider>
+          </TodosProvider>
+        </SessionProvider>
+      </GestureHandlerRootView>
       <StatusBar style="auto" />
     </ThemeProvider>
   );
@@ -83,13 +94,16 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
   const needsSpace = status === 'needsSpace';
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    // Pages slide over one another, solid all the way. (Android's own way of going back fades
+    // both pages at once, and the empty window behind them flashes through.)
+    <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
       <Stack.Protected guard={inApp} redirectTo={needsSpace ? '/space' : '/sign-in'}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="settings" />
         <Stack.Screen name="day/[date]" />
         <Stack.Screen name="project/[id]" />
         <Stack.Screen name="project/new" />
+        <Stack.Screen name="special-days" />
       </Stack.Protected>
       <Stack.Protected guard={needsSpace} redirectTo="/">
         <Stack.Screen name="(setup)" />

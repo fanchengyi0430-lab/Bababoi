@@ -1,17 +1,22 @@
-/** One day's page in the journal: its entries (each with its own photos, note and comments) and the to-dos finished that day. */
+/** One day's page in the journal: its entries (each with its own photos, note and comments) and the to-dos and projects finished that day. */
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { Card } from '@/components/ui/card';
+import { ChipButton } from '@/components/ui/chip-button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Notice } from '@/components/ui/notice';
 import { Screen } from '@/components/ui/screen';
-import { Spacing } from '@/constants/theme';
+import { PillarTint, Spacing } from '@/constants/theme';
 import { EntryCard } from '@/features/journal/entry-card';
 import { useJournal } from '@/features/journal/journal-provider';
 import { NewEntry } from '@/features/journal/new-entry';
+import { useFiled } from '@/features/journal/use-filed';
+import { ProjectCard } from '@/features/projects/project-card';
+import { OccasionLine } from '@/features/special-days/occasion-line';
+import { useSpecialDays } from '@/features/special-days/special-days-provider';
 import { TodoItem } from '@/features/todos/todo-item';
-import { useTodos } from '@/features/todos/todos-provider';
 import { addDays, formatTitleDay, isDateKey, relativeDayWord, todayKey, type DateKey } from '@/lib/dates';
 
 /** Back to wherever this page was opened from, or to the Journal if it was opened directly. */
@@ -44,9 +49,12 @@ export default function DayScreen() {
 
 function DayPage({ date }: { date: DateKey }) {
   const journal = useJournal();
-  const { finished } = useTodos();
+  const filed = useFiled();
+  const { occasionsOn } = useSpecialDays();
   const day = journal.dayOf(date);
-  const todos = finished.filter((todo) => todo.journal_date === date);
+  const occasions = occasionsOn(date);
+  const todos = filed.todosOn(date);
+  const projects = filed.projectsOn(date);
   const isLatest = date >= todayKey();
 
   const goTo = (other: DateKey) => router.setParams({ date: other });
@@ -69,21 +77,53 @@ function DayPage({ date }: { date: DateKey }) {
 
       {journal.error && <Notice tone="error">{journal.error}</Notice>}
 
+      {occasions.length > 0 && (
+        <Card style={styles.occasions}>
+          {occasions.map((occasion) => {
+            const own = occasion.row;
+            return (
+              <OccasionLine
+                key={occasion.key}
+                occasion={occasion}
+                showDate={false}
+                onPress={own ? () => router.push({ pathname: '/special-days', params: { edit: own.id } }) : undefined}
+              />
+            );
+          })}
+        </Card>
+      )}
+
       {day.entries.map((entry) => (
         <EntryCard key={entry.row.id} entry={entry} />
       ))}
 
       <NewEntry date={date} first={day.entries.length === 0} />
 
-      {todos.length > 0 && (
+      {(todos.length > 0 || projects.length > 0) && (
         <View style={styles.section}>
           <ThemedText type="label" themeColor="textSecondary">
             Finished together
           </ThemedText>
+          {/* A finished project opens its own page, with all its updates. */}
+          {projects.map((project) => (
+            <ProjectCard key={project.row.id} project={project} />
+          ))}
           {todos.map((todo) => (
             <TodoItem key={todo.id} todo={todo} place="journal" />
           ))}
         </View>
+      )}
+
+      {/* A day that is not yet one of your own special days can be made one from here. */}
+      {!occasions.some((occasion) => occasion.row) && (
+        <ChipButton
+          title="Make this a special day"
+          icon="star"
+          tint={PillarTint.journal}
+          variant="outline"
+          onPress={() => router.push({ pathname: '/special-days', params: { date } })}
+          style={styles.makeSpecial}
+        />
       )}
     </Screen>
   );
@@ -101,5 +141,12 @@ const styles = StyleSheet.create({
   },
   section: {
     gap: Spacing.three,
+  },
+  occasions: {
+    gap: Spacing.two + Spacing.one,
+    padding: Spacing.three,
+  },
+  makeSpecial: {
+    alignSelf: 'center',
   },
 });

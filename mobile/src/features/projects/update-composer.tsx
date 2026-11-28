@@ -13,6 +13,7 @@ import { pickPhotos } from '@/features/journal/pick-photos';
 import { NUMBER_KEYBOARD } from '@/features/projects/project-form';
 import {
   formatAmount,
+  goesDown,
   parseAmount,
   percentOf,
   progressBetween,
@@ -23,8 +24,8 @@ import { useProjects } from '@/features/projects/projects-provider';
 import { friendlyError } from '@/lib/errors';
 
 /**
- * Where an update to a project is written: a number (how much to add, or the new total,
- * depending on the project), a few words, and a photo. Any one of the three is enough.
+ * Where an update to a project is written: a number (how much to add or take off, or the new
+ * total, depending on the project), a few words, and a photo. Any one of the three is enough.
  */
 export function UpdateComposer({ project }: { project: ProjectRow }) {
   const { postUpdate } = useProjects();
@@ -36,19 +37,25 @@ export function UpdateComposer({ project }: { project: ProjectRow }) {
   const [problem, setProblem] = useState<string | null>(null);
 
   const adds = project.update_mode === 'add';
+  // In a project that comes down (weight, a time), the amount typed is taken off the number:
+  // "0.5" means half a kilo less. It is kept as a change of −0.5.
+  const takesOff = adds && goesDown(project);
   const unit = project.unit.trim();
   const typed = amount.trim() !== '';
-  const value = parseAmount(amount);
+  const number = parseAmount(amount);
+  const value = number === null ? null : takesOff ? -number : number;
   const amountError = typed && value === null ? 'That is not a number.' : null;
   const says = (typed && value !== null) || note.trim() !== '' || photo !== null;
 
   // Where the number would stand with this update, to check before posting.
-  const after = value === null ? null : adds ? project.current_value + value : value;
+  const after = value === null ? null : adds ? Math.round((project.current_value + value) * 100) / 100 : value;
   const hint =
     after === null
-      ? adds
-        ? 'How much to add. Leave it empty to post only words or a photo.'
-        : 'Where the number stands now. Leave it empty to post only words or a photo.'
+      ? takesOff
+        ? 'How much it came down. Leave it empty to post only words or a photo.'
+        : adds
+          ? 'How much to add. Leave it empty to post only words or a photo.'
+          : 'Where the number stands now. Leave it empty to post only words or a photo.'
       : `That makes ${formatAmount(after, unit)}: ${percentOf(progressBetween(project.start_value, project.target_value, after))}% of the way.`;
 
   async function choosePhoto() {
@@ -92,8 +99,8 @@ export function UpdateComposer({ project }: { project: ProjectRow }) {
       <ThemedText type="heading">Add an update</ThemedText>
 
       <TextField
-        label={adds ? `Add${unit ? ` (${unit})` : ''}` : `New total${unit ? ` (${unit})` : ''}`}
-        placeholder={adds ? '+1' : `e.g. ${formatAmount(project.current_value, '')}`}
+        label={`${takesOff ? 'Take off' : adds ? 'Add' : 'New total'}${unit ? ` (${unit})` : ''}`}
+        placeholder={takesOff ? '1' : adds ? '+1' : `e.g. ${formatAmount(project.current_value, '')}`}
         value={amount}
         onChangeText={setAmount}
         keyboardType={NUMBER_KEYBOARD}

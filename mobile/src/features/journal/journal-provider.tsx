@@ -19,6 +19,7 @@ import {
   JOURNAL_COMMENT_ORDER,
   NoteConflictError,
   PHOTO_ORDER,
+  photosInTurn,
   saveJournalNote,
   setJournalEntryRemoval,
   setJournalFavourite,
@@ -58,8 +59,13 @@ export type JournalDay = {
   /** How many of the day's entries have words, and how many comments the day has. */
   notes: number;
   comments: number;
-  /** The picture that stands for the day on the calendar: from its first favourite entry, or else its first photo. */
+  /** The picture that stands for the day: from its first favourite entry, or else its first photo. */
   cover: JournalPhotoRow | null;
+  /**
+   * The pictures the calendar turns through for the day: the cover first, then one from each
+   * entry in turn, so every set of photos gets seen. Only a few, to spare the phone's data.
+   */
+  slides: JournalPhotoRow[];
 };
 
 export type Journal = People & {
@@ -178,6 +184,8 @@ export function JournalProvider({ children }: PropsWithChildren) {
       const dayEntries = entriesByDay.get(date) ?? [];
       const withPhotos = dayEntries.filter((entry) => entry.photos.length > 0);
       const coverEntry = withPhotos.find((entry) => isFavourite(entry.row)) ?? withPhotos[0];
+      // The entry the cover comes from leads; the others follow in the day's order.
+      const sets = coverEntry ? [coverEntry, ...withPhotos.filter((entry) => entry !== coverEntry)] : [];
       return {
         date,
         entries: dayEntries,
@@ -185,6 +193,7 @@ export function JournalProvider({ children }: PropsWithChildren) {
         notes: dayEntries.filter((entry) => entry.row.body.trim() !== '').length,
         comments: dayEntries.reduce((total, entry) => total + entry.comments.length, 0),
         cover: coverEntry?.photos[0] ?? null,
+        slides: photosInTurn(sets.map((entry) => entry.photos)),
       };
     },
     daysWithContent: [...entriesByDay.keys()].sort((a, b) => b.localeCompare(a)),

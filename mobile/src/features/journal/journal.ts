@@ -91,6 +91,26 @@ export function sortPhotos(photos: JournalPhotoRow[]): JournalPhotoRow[] {
   return [...photos].sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at));
 }
 
+/** How many of a day's photos the calendar turns through at most. */
+export const CALENDAR_PHOTOS_PER_DAY = 6;
+
+/**
+ * Takes photos from several sets in turn: the first of each set, then the second of each, and
+ * so on, until there are enough. With one set it is simply that set's first photos.
+ */
+export function photosInTurn<Photo>(sets: Photo[][], limit = CALENDAR_PHOTOS_PER_DAY): Photo[] {
+  const taken: Photo[] = [];
+  const longest = sets.reduce((most, set) => Math.max(most, set.length), 0);
+  for (let place = 0; place < longest; place += 1) {
+    for (const set of sets) {
+      if (place < set.length && taken.length < limit) {
+        taken.push(set[place]);
+      }
+    }
+  }
+  return taken;
+}
+
 /** The first line of a note, for a one-line summary. */
 export function firstLine(body: string): string {
   return body.trim().split('\n')[0]?.trim() ?? '';
@@ -369,9 +389,17 @@ export async function deleteJournalComment(id: string): Promise<void> {
 
 /**
  * What is on a day's page, as short pieces to join: "2 entries", "3 photos", "a note",
- * "2 comments", "1 to-do finished". (`notes` is how many of the day's entries have words.)
+ * "2 comments", "1 to-do finished", "1 project finished". (`notes` is how many of the day's
+ * entries have words.)
  */
-export function pageSummary(page: { entries: number; photos: number; notes: number; comments: number; todos: number }): string[] {
+export function pageSummary(page: {
+  entries: number;
+  photos: number;
+  notes: number;
+  comments: number;
+  todos: number;
+  projects?: number;
+}): string[] {
   const parts: string[] = [];
   if (page.entries > 1) {
     parts.push(`${page.entries} entries`);
@@ -387,6 +415,9 @@ export function pageSummary(page: { entries: number; photos: number; notes: numb
   }
   if (page.todos > 0) {
     parts.push(page.todos === 1 ? '1 to-do finished' : `${page.todos} to-dos finished`);
+  }
+  if (page.projects) {
+    parts.push(page.projects === 1 ? '1 project finished' : `${page.projects} projects finished`);
   }
   return parts;
 }

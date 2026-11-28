@@ -1,4 +1,7 @@
-/** Shows the couple's space, the partner invitation, what is pending between the two of you, and a live summary of each part of the app. */
+/**
+ * Shows the couple's space, the partner invitation, what is pending between the two of you,
+ * something you did before (for ideas), and a live summary of each part of the app.
+ */
 import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -12,6 +15,8 @@ import { Screen } from '@/components/ui/screen';
 import { PillarTint, Spacing, type AccentName } from '@/constants/theme';
 import { pageSummary } from '@/features/journal/journal';
 import { useJournal } from '@/features/journal/journal-provider';
+import { useFiled } from '@/features/journal/use-filed';
+import { LookBackCard } from '@/features/look-back/look-back-card';
 import { PendingCard } from '@/features/pending/pending-card';
 import { percentOf } from '@/features/projects/projects';
 import { useProjects } from '@/features/projects/projects-provider';
@@ -33,6 +38,7 @@ export default function HomeScreen() {
   const todos = useTodos();
   const journal = useJournal();
   const projects = useProjects();
+  const filed = useFiled();
   const partner = members.find((member) => member.id !== userId)?.displayName?.trim() || 'your partner';
   const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -43,12 +49,10 @@ export default function HomeScreen() {
     photos: todayPage.photos.length,
     notes: todayPage.notes,
     comments: todayPage.comments,
-    todos: todos.finished.filter((todo) => todo.journal_date === todayPage.date).length,
+    todos: filed.todosOn(todayPage.date).length,
+    projects: filed.projectsOn(todayPage.date).length,
   });
-  const latestPage = [journal.daysWithContent[0], todos.finished[0]?.journal_date]
-    .filter((day): day is string => Boolean(day))
-    .sort()
-    .at(-1);
+  const latestPage = [...journal.daysWithContent.slice(0, 1), ...filed.days].sort().at(-1);
 
   // The project touched most recently stands for the rest.
   const leading = projects.active[0]?.row;
@@ -128,6 +132,8 @@ export default function HomeScreen() {
       )}
       {/* What takes both of you and is only half done: first, so it is not missed. */}
       <PendingCard />
+      {/* For ideas: something you already did, picked at random. */}
+      <LookBackCard />
       {summaries.map(({ icon, tint, title, body, href }) => (
         <Pressable
           key={title}

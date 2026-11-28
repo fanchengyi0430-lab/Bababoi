@@ -11,6 +11,7 @@
 import { type PreparedPhoto, MEDIA_BUCKET } from '@/features/journal/journal';
 import { readFileBytes } from '@/features/journal/read-file-bytes';
 import { type Pair } from '@/features/todos/todos';
+import { toDateKey, type DateKey } from '@/lib/dates';
 import { requireSupabase } from '@/lib/supabase';
 
 export const PROJECT_NAME_MAX_LENGTH = 80;
@@ -145,6 +146,14 @@ export function totalsAfterEach(project: Pick<ProjectRow, 'update_mode' | 'start
   return totals;
 }
 
+/**
+ * True for a project whose number is meant to come down (weight, a 5K time, a debt): its goal is
+ * below its start. Nothing else is stored about the direction.
+ */
+export function goesDown(project: Pick<ProjectRow, 'start_value' | 'target_value'>): boolean {
+  return project.target_value < project.start_value;
+}
+
 /** The bar's percentage as a whole number. It says 100 only once the goal is really reached. */
 export function percentOf(progress: number): number {
   return progress >= 1 ? 100 : Math.min(99, Math.round(progress * 100));
@@ -152,6 +161,14 @@ export function percentOf(progress: number): number {
 
 export function isFinished(project: ProjectRow): boolean {
   return Boolean(project.finish_agreed_at);
+}
+
+/**
+ * The day a finished project is filed under in the journal: the day its second tick went on, by
+ * this phone's clock. Null while the project is still going.
+ */
+export function finishedDayOf(project: Pick<ProjectRow, 'finish_agreed_at'>): DateKey | null {
+  return project.finish_agreed_at ? toDateKey(new Date(project.finish_agreed_at)) : null;
 }
 
 /** Whose "finished" ticks are on for a project. Both on means it is finished. */

@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { FinishedShelf, type FinishedThing } from '@/components/ui/finished-shelf';
 import { Notice } from '@/components/ui/notice';
 import { Screen } from '@/components/ui/screen';
 import { PillarTint, Spacing } from '@/constants/theme';
@@ -14,10 +15,18 @@ import { sortOpenTodos, todoState } from '@/features/todos/todos';
 import { useTodos } from '@/features/todos/todos-provider';
 
 export default function TodosScreen() {
-  const { open, justFinished, loading, error, meId } = useTodos();
+  const { open, justFinished, finished, loading, error, meId } = useTodos();
   // A to-do that was finished a moment ago stays on show here briefly, both ticks lit.
   const todos = sortOpenTodos([...open, ...justFinished], meId);
   const waitingForYou = open.filter((todo) => todoState(todo, meId) === 'waitingForYou').length;
+
+  // The finished ones, each with the journal day it is kept under.
+  const shelf: FinishedThing[] = [];
+  for (const todo of finished) {
+    if (todo.journal_date) {
+      shelf.push({ id: todo.id, title: todo.title, date: todo.journal_date, detail: todo.location.trim() || null });
+    }
+  }
 
   const summary = loading
     ? 'Loading…'
@@ -59,7 +68,12 @@ export default function TodosScreen() {
         A to-do is finished once you have both ticked it. It then moves to the Journal, under that day.
       </ThemedText>
 
-      {!loading && !error && <RecycleBin place="todos" />}
+      {!loading && !error && (
+        <>
+          <FinishedShelf items={shelf} one="to-do" many="to-dos" tint={PillarTint.todos} />
+          <RecycleBin place="todos" />
+        </>
+      )}
     </Screen>
   );
 }

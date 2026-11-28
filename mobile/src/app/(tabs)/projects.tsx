@@ -6,16 +6,26 @@ import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { FinishedShelf, type FinishedThing } from '@/components/ui/finished-shelf';
 import { Notice } from '@/components/ui/notice';
 import { Screen } from '@/components/ui/screen';
 import { PillarTint, Spacing } from '@/constants/theme';
 import { ProjectCard } from '@/features/projects/project-card';
+import { finishedDayOf, standingOf } from '@/features/projects/projects';
 import { useProjects } from '@/features/projects/projects-provider';
-import { countOf } from '@/lib/text';
 
 export default function ProjectsScreen() {
   const { active, finished, loading, error } = useProjects();
   const none = active.length === 0 && finished.length === 0;
+
+  // The finished ones, each with the journal day it is kept under.
+  const shelf: FinishedThing[] = [];
+  for (const { row } of finished) {
+    const date = finishedDayOf(row);
+    if (date) {
+      shelf.push({ id: row.id, title: row.name, date, detail: standingOf(row) });
+    }
+  }
 
   const summary = loading
     ? 'Loading…'
@@ -56,22 +66,20 @@ export default function ProjectsScreen() {
         <ProjectCard key={project.row.id} project={project} />
       ))}
 
-      {finished.length > 0 && (
-        <View style={styles.section}>
-          <ThemedText type="label" themeColor="textSecondary">
-            {`Finished together  ·  ${countOf(finished.length, 'project', 'projects')}`}
-          </ThemedText>
-          {finished.map((project) => (
-            <ProjectCard key={project.row.id} project={project} />
-          ))}
-        </View>
+      {!loading && !error && !none && active.length === 0 && (
+        <ThemedText themeColor="textSecondary" style={styles.footnote}>
+          Nothing under way right now. Start the next one whenever you like.
+        </ThemedText>
       )}
 
       {!none && (
         <ThemedText type="small" themeColor="textSecondary" style={styles.footnote}>
-          A project is finished once you have both ticked it, and removed only when you both ask.
+          A project is finished once you have both ticked it. It then moves to the Journal, under that day. It is removed only
+          when you both ask.
         </ThemedText>
       )}
+
+      {!loading && !error && <FinishedShelf items={shelf} one="project" many="projects" tint={PillarTint.projects} />}
     </Screen>
   );
 }
@@ -79,9 +87,6 @@ export default function ProjectsScreen() {
 const styles = StyleSheet.create({
   header: {
     gap: Spacing.one,
-  },
-  section: {
-    gap: Spacing.three,
   },
   footnote: {
     textAlign: 'center',

@@ -40,6 +40,8 @@ const ICONS = {
   bin: { md: 'delete', sf: 'trash' },
   restore: { md: 'restore_from_trash', sf: 'arrow.uturn.backward' },
   edit: { md: 'edit', sf: 'pencil' },
+  /** Show another one. */
+  refresh: { md: 'refresh', sf: 'arrow.clockwise' },
   /** A place. */
   place: { md: 'location_on', sf: 'mappin.and.ellipse' },
   // The journal
@@ -47,6 +49,10 @@ const ICONS = {
   note: { md: 'edit_note', sf: 'square.and.pencil' },
   /** Save a photo to this phone. */
   save: { md: 'download', sf: 'square.and.arrow.down' },
+  // Special days on the calendar
+  birthday: { md: 'cake', sf: 'birthday.cake' },
+  star: { md: 'star', sf: 'star' },
+  holiday: { md: 'celebration', sf: 'party.popper' },
 } as const satisfies Record<string, { md: AndroidSymbol; sf: SFSymbol }>;
 
 export type AppIconName = keyof typeof ICONS;

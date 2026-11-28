@@ -12,6 +12,7 @@ import {
   editableNumber,
   formatAmount,
   formatChange,
+  goesDown,
   METRIC_NAME_MAX_LENGTH,
   parseAmount,
   PROJECT_DESCRIPTION_MAX_LENGTH,
@@ -40,9 +41,13 @@ type ProjectFormProps = {
   onCancel: () => void;
 };
 
+/** Which way a project's number is meant to go: up to its goal (sessions, savings) or down to it (weight, a time). */
+type Direction = 'up' | 'down';
+
 /**
- * The boxes for a project: its name, what you count and in what unit, where you start, where
- * you want to get to, and whether an update adds to the number or states the new total.
+ * The boxes for a project: its name, what you count and in what unit, which way the number
+ * goes, where you start, where you want to get to, and whether an update changes the number by
+ * an amount or states the new total.
  */
 export function ProjectForm({ project, modeLocked = false, saveLabel, onSave, onCancel }: ProjectFormProps) {
   const [name, setName] = useState(project?.name ?? '');
@@ -50,33 +55,67 @@ export function ProjectForm({ project, modeLocked = false, saveLabel, onSave, on
     project && project.metric_name !== DEFAULT_METRIC_NAME ? project.metric_name : '',
   );
   const [unit, setUnit] = useState(project?.unit ?? '');
+  // The direction is not stored: a project goes down when its goal is below its start.
+  const [direction, setDirection] = useState<Direction>(project && goesDown(project) ? 'down' : 'up');
   const [start, setStart] = useState(project ? editableNumber(project.start_value) : '0');
   const [target, setTarget] = useState(project ? editableNumber(project.target_value) : '');
   const [mode, setMode] = useState<UpdateMode>(project?.update_mode ?? 'add');
+  // Until someone picks how updates count, the form picks what suits the direction.
+  const [modeChosen, setModeChosen] = useState(Boolean(project));
   const [description, setDescription] = useState(project?.description ?? '');
   const [saving, setSaving] = useState(false);
   // Problems are only pointed out once Save has been tried.
   const [tried, setTried] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
+  const down = direction === 'down';
   const startValue = parseAmount(start);
   const targetValue = parseAmount(target);
 
   const nameError = name.trim() === '' ? 'Give the project a name.' : null;
-  const startError = startValue === null ? 'Type a number, like 0 or 80.' : null;
-  const targetError =
-    targetValue === null
-      ? 'Type the number you want to reach.'
-      : startValue !== null && targetValue === startValue
-        ? 'The goal has to be different from the start.'
-        : null;
+  const startError = startValue === null ? (down ? 'Type where you are now, like 80.' : 'Type a number, like 0 or 80.') : null;
+  let targetError: string | null = null;
+  if (targetValue === null) {
+    targetError = 'Type the number you want to reach.';
+  } else if (startValue !== null && targetValue === startValue) {
+    targetError = 'The goal has to be different from the start.';
+  } else if (startValue !== null && down && targetValue > startValue) {
+    targetError = 'To bring it down, the goal has to be below the start.';
+  } else if (startValue !== null && !down && targetValue < startValue) {
+    targetError = 'This goal is below the start. Choose “Bring it down” above.';
+  }
 
   const tidyUnit = unit.trim();
   // An example in the project's own unit, so the two choices are easy to tell apart.
   const example =
     mode === 'add'
-      ? `Each update adds to the number: “${formatChange(3, tidyUnit)}”.`
+      ? down
+        ? `Each update takes an amount off the number: “${formatChange(-1, tidyUnit)}”.`
+        : `Each update adds to the number: “${formatChange(3, tidyUnit)}”.`
       : `Each update states where the number stands now: “Now ${formatAmount(startValue !== null && targetValue !== null ? (startValue + targetValue) / 2 : 75, tidyUnit)}”.`;
+
+  function choose(next: Direction) {
+    setDirection(next);
+    if (project) {
+      return;
+    }
+    // A new project: the start that suits one direction rarely suits the other. Counting up
+    // starts at 0; coming down starts wherever you are now, which only you know.
+    if (next === 'down' && start.trim() === '0') {
+      setStart('');
+    } else if (next === 'up' && start.trim() === '') {
+      setStart('0');
+    }
+    // Something that comes down (a weight, a time) is usually read off, not added up.
+    if (!modeChosen) {
+      setMode(next === 'down' ? 'set' : 'add');
+    }
+  }
+
+  function chooseMode(next: UpdateMode) {
+    setMode(next);
+    setModeChosen(true);
+  }
 
   async function save() {
     setTried(true);
@@ -127,11 +166,39 @@ export function ProjectForm({ project, modeLocked = false, saveLabel, onSave, on
         </View>
       </View>
 
+      <View style={styles.group}>
+        <ThemedText type="label" themeColor="textSecondary" style={styles.inset}>
+          Which way the number goes
+        </ThemedText>
+        <View style={styles.chips}>
+          <ChipButton
+            title="Build it up"
+            tint={PillarTint.projects}
+            variant={down ? 'outline' : 'filled'}
+            selected={!down}
+            onPress={() => choose('up')}
+          />
+          <ChipButton
+            title="Bring it down"
+            tint={PillarTint.projects}
+            variant={down ? 'filled' : 'outline'}
+            selected={down}
+            onPress={() => choose('down')}
+          />
+        </View>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.inset}>
+          {down
+            ? 'For a number you want lower: weight, a 5K time, money owed. The bar fills as it comes down from the start to the goal.'
+            : 'For a number you want higher: gym sessions, savings, pages read. The bar fills as it climbs from the start to the goal.'}
+        </ThemedText>
+      </View>
+
       <View style={styles.pair}>
         <View style={styles.half}>
           <TextField
-            label="Start at"
-            placeholder="0"
+            // A new project going down starts from where the number is now; one being changed has moved on since.
+            label={down ? (project ? 'Started at' : 'Now at') : 'Start at'}
+            placeholder={down ? '80' : '0'}
             value={start}
             onChangeText={setStart}
             keyboardType={NUMBER_KEYBOARD}
@@ -141,8 +208,8 @@ export function ProjectForm({ project, modeLocked = false, saveLabel, onSave, on
         </View>
         <View style={styles.half}>
           <TextField
-            label="Goal"
-            placeholder="40"
+            label={down ? 'Goal (lower)' : 'Goal'}
+            placeholder={down ? '70' : '40'}
             value={target}
             onChangeText={setTarget}
             keyboardType={NUMBER_KEYBOARD}
@@ -151,9 +218,6 @@ export function ProjectForm({ project, modeLocked = false, saveLabel, onSave, on
           />
         </View>
       </View>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.inset}>
-        The bar fills from the start to the goal. A goal below the start works too (80 kg down to 70 kg).
-      </ThemedText>
 
       <View style={styles.group}>
         <ThemedText type="label" themeColor="textSecondary" style={styles.inset}>
@@ -161,12 +225,12 @@ export function ProjectForm({ project, modeLocked = false, saveLabel, onSave, on
         </ThemedText>
         <View style={styles.chips}>
           <ChipButton
-            title="Adds to it"
+            title={down ? 'Takes away from it' : 'Adds to it'}
             tint={PillarTint.projects}
             variant={mode === 'add' ? 'filled' : 'outline'}
             selected={mode === 'add'}
             disabled={modeLocked && mode !== 'add'}
-            onPress={() => setMode('add')}
+            onPress={() => chooseMode('add')}
           />
           <ChipButton
             title="States the new total"
@@ -174,7 +238,7 @@ export function ProjectForm({ project, modeLocked = false, saveLabel, onSave, on
             variant={mode === 'set' ? 'filled' : 'outline'}
             selected={mode === 'set'}
             disabled={modeLocked && mode !== 'set'}
-            onPress={() => setMode('set')}
+            onPress={() => chooseMode('set')}
           />
         </View>
         <ThemedText type="small" themeColor="textSecondary" style={styles.inset}>

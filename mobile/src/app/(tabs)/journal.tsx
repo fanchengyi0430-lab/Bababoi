@@ -1,30 +1,30 @@
 /**
- * The couple's shared journal: a photo calendar of the month, and under it the days of that
- * month that have something on their page. Tapping a day opens its page.
+ * The couple's shared journal: a photo calendar of the month, and under it two pages to jump
+ * back to: yesterday's, and the one with the latest favourite. Tapping a day opens its page.
  */
 import { router } from 'expo-router';
-import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { AppIcon } from '@/components/ui/app-icon';
+import { AppIcon, type AppIconName } from '@/components/ui/app-icon';
 import { Card } from '@/components/ui/card';
 import { ChipButton } from '@/components/ui/chip-button';
 import { IconBadge } from '@/components/ui/icon-badge';
-import { IconButton } from '@/components/ui/icon-button';
 import { Notice } from '@/components/ui/notice';
 import { Screen } from '@/components/ui/screen';
 import { SolidStar } from '@/components/ui/solid-shapes';
 import { PillarTint, Radius, Spacing } from '@/constants/theme';
-import { entryRemovalAsksOf, firstLine, heartsOf, isFavourite, pageSummary } from '@/features/journal/journal';
-import { JournalMonth } from '@/features/journal/journal-month';
-import { useJournal } from '@/features/journal/journal-provider';
+import { entryRemovalAsksOf, firstLine, heartsOf, isFavourite, pageSummary, type JournalPhotoRow } from '@/features/journal/journal';
+import { JournalCalendar } from '@/features/journal/journal-calendar';
+import { useJournal, type JournalEntry } from '@/features/journal/journal-provider';
 import { PhotoImage } from '@/features/journal/photo-image';
+import { useFiled } from '@/features/journal/use-filed';
+import { projectRemovalAsksOf } from '@/features/projects/projects';
+import { type Project } from '@/features/projects/projects-provider';
 import { RecycleBin } from '@/features/todos/recycle-bin';
-import { useTheme } from '@/hooks/use-theme';
 import { removalAsksOf, type TodoRow } from '@/features/todos/todos';
-import { useTodos } from '@/features/todos/todos-provider';
-import { addMonths, formatDay, formatMonth, relativeDayWord, startOfMonth, todayKey, type DateKey } from '@/lib/dates';
+import { useTheme } from '@/hooks/use-theme';
+import { addDays, formatDay, todayKey, type DateKey } from '@/lib/dates';
 
 function openDay(date: DateKey) {
   router.push({ pathname: '/day/[date]', params: { date } });
@@ -32,24 +32,20 @@ function openDay(date: DateKey) {
 
 export default function JournalScreen() {
   const journal = useJournal();
-  const todos = useTodos();
+  // Finished to-dos and projects are filed under the day they were finished.
+  const filed = useFiled();
   const today = todayKey();
-  const [month, setMonth] = useState(startOfMonth(today));
+  const yesterday = addDays(today, -1);
 
-  // Finished to-dos are filed under the day they were finished.
-  const finishedOn = new Map<DateKey, TodoRow[]>();
-  for (const todo of todos.finished) {
-    if (todo.journal_date) {
-      finishedOn.set(todo.journal_date, [...(finishedOn.get(todo.journal_date) ?? []), todo]);
-    }
-  }
+  const daysWithSomething = new Set<DateKey>([...journal.daysWithContent, ...filed.days]);
 
-  const daysWithSomething = new Set<DateKey>([...journal.daysWithContent, ...finishedOn.keys()]);
-  const monthPrefix = month.slice(0, 7);
-  const daysThisMonth = [...daysWithSomething].filter((day) => day.startsWith(monthPrefix)).sort((a, b) => b.localeCompare(a));
+  // The favourite from the latest day (entries come newest day first); on a day with several, the last one made.
+  const favourites = journal.entries.filter((entry) => isFavourite(entry.row));
+  const latestFavourite = favourites.filter((entry) => entry.row.entry_date === favourites[0].row.entry_date).at(-1) ?? null;
+  const favouriteIsYesterday = latestFavourite?.row.entry_date === yesterday;
 
-  const loading = journal.loading || todos.loading;
-  const error = journal.error ?? todos.error;
+  const loading = journal.loading || filed.loading;
+  const error = journal.error ?? filed.error;
 
   return (
     <Screen inTabs>
@@ -62,45 +58,40 @@ export default function JournalScreen() {
 
       {error && <Notice tone="error">{error}</Notice>}
 
-      <Card style={styles.calendar}>
-        <View style={styles.monthRow}>
-          <IconButton icon="previous" label="Previous month" size={40} onPress={() => setMonth(addMonths(month, -1))} />
-          <ThemedText type="heading" style={styles.monthName}>
-            {formatMonth(month, true)}
-          </ThemedText>
-          <IconButton
-            icon="next"
-            label="Next month"
-            size={40}
-            onPress={() => setMonth(addMonths(month, 1))}
-            disabled={month >= startOfMonth(today)}
+      <JournalCalendar marked={daysWithSomething} onPressDay={openDay} />
+
+      {!loading && !error && (
+        <>
+          <YesterdayCard
+            date={yesterday}
+            todos={filed.todosOn(yesterday)}
+            projects={filed.projectsOn(yesterday)}
+            holdsLatestFavourite={favouriteIsYesterday}
           />
-        </View>
-        <JournalMonth month={month} marked={daysWithSomething} onPressDay={openDay} />
-      </Card>
-
-      {daysThisMonth.map((day) => (
-        <DayRow key={day} date={day} todos={finishedOn.get(day) ?? []} />
-      ))}
-
-      {!loading && !error && daysThisMonth.length === 0 && (
-        <ThemedText themeColor="textSecondary" style={styles.empty}>
-          {month === startOfMonth(today)
-            ? 'Nothing on this month’s pages yet. Tap a day to start an entry with photos or a note. To-dos you finish together land on their day too.'
-            : `Nothing on the pages of ${formatMonth(month, true)}. Tap a day to add to it.`}
-        </ThemedText>
+          {latestFavourite && !favouriteIsYesterday && <FavouriteCard entry={latestFavourite} />}
+          <RecycleBin place="journal" />
+        </>
       )}
-
-      {!loading && !error && <RecycleBin place="journal" />}
     </Screen>
   );
 }
 
-/** One day that has something on its page, as a card to tap: its picture, first words and counts. */
-function DayRow({ date, todos }: { date: DateKey; todos: TodoRow[] }) {
+/** Yesterday's page as a card to tap: its picture, first words and counts, or an invitation to fill it in. */
+function YesterdayCard({
+  date,
+  todos,
+  projects,
+  holdsLatestFavourite,
+}: {
+  date: DateKey;
+  todos: TodoRow[];
+  projects: Project[];
+  holdsLatestFavourite: boolean;
+}) {
   const { dayOf, meId } = useJournal();
-  const theme = useTheme();
   const day = dayOf(date);
+  // What the two of you finished that day, projects first.
+  const finished = [...projects.map((project) => project.row.name), ...todos.map((todo) => todo.title)];
 
   // The first words written that day, from whichever entry has some.
   const note = firstLine(day.entries.find((entry) => entry.row.body.trim() !== '')?.row.body ?? '');
@@ -110,55 +101,112 @@ function DayRow({ date, todos }: { date: DateKey; todos: TodoRow[] }) {
     notes: day.notes,
     comments: day.comments,
     todos: todos.length,
+    projects: projects.length,
   });
-  const favourite = day.entries.some((entry) => isFavourite(entry.row));
+  const empty = day.entries.length === 0 && finished.length === 0;
   // Things your partner started that wait for your answer: a heart on an entry, or a request
-  // to remove an entry or a finished to-do.
+  // to remove an entry, a finished to-do or a finished project.
   const waiting =
     todos.filter((todo) => removalAsksOf(todo, meId).theirs).length +
+    projects.filter((project) => projectRemovalAsksOf(project.row, meId).theirs).length +
     day.entries.filter((entry) => entryRemovalAsksOf(entry.row, meId).theirs).length +
     day.entries.filter((entry) => {
       const hearts = heartsOf(entry.row, meId);
       return hearts.theirs && !hearts.mine;
     }).length;
-  const word = relativeDayWord(date);
+
+  let words = note;
+  if (empty) {
+    words = 'Nothing on this page yet. Tap to add photos or a note.';
+  } else if (note === '' && finished.length > 0) {
+    words = `Finished: ${finished.join(', ')}`;
+  }
+
+  return (
+    <PageCard
+      date={date}
+      label={holdsLatestFavourite ? 'Yesterday  ·  Latest favourite' : 'Yesterday'}
+      photo={day.cover}
+      icon={note !== '' ? 'note' : finished.length > 0 ? 'finished' : empty ? 'addPhoto' : 'comment'}
+      starred={day.entries.some((entry) => isFavourite(entry.row))}
+      words={words}
+      counts={summary}
+      waiting={waiting}
+    />
+  );
+}
+
+/** The latest favourite entry as a card to tap: its first photo and first words. Opens its day. */
+function FavouriteCard({ entry }: { entry: JournalEntry }) {
+  const summary = pageSummary({
+    entries: 0,
+    photos: entry.photos.length,
+    notes: 0,
+    comments: entry.comments.length,
+    todos: 0,
+  });
+
+  return (
+    <PageCard
+      date={entry.row.entry_date}
+      label="Latest favourite"
+      photo={entry.photos[0] ?? null}
+      icon="heart"
+      starred
+      words={firstLine(entry.row.body)}
+      counts={summary}
+      waiting={0}
+    />
+  );
+}
+
+type PageCardProps = {
+  date: DateKey;
+  /** Why this page is here: "Yesterday", "Latest favourite". */
+  label: string;
+  photo: JournalPhotoRow | null;
+  /** Shown in place of a picture when there is no photo. */
+  icon: AppIconName;
+  starred: boolean;
+  /** A line or two about the page; empty for none. */
+  words: string;
+  /** "3 photos", "1 comment" and so on. */
+  counts: string[];
+  /** How many things on the page wait for this person's answer. */
+  waiting: number;
+};
+
+/** One page of the journal as a card to tap. */
+function PageCard({ date, label, photo, icon, starred, words, counts, waiting }: PageCardProps) {
+  const theme = useTheme();
   const name = formatDay(date);
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${word ? `${word}, ` : ''}${name}${favourite ? ', has a favourite' : ''}. ${summary.join(', ')}${waiting > 0 ? '. Something is waiting for your answer' : ''}`}
+      accessibilityLabel={`${label}, ${name}. ${[words, ...counts].filter(Boolean).join(', ')}${waiting > 0 ? '. Something is waiting for your answer' : ''}`}
       onPress={() => openDay(date)}
       style={({ pressed }) => pressed && styles.pressed}>
       <Card style={styles.day}>
-        {day.cover ? (
-          <PhotoImage photo={day.cover} style={styles.thumb} />
-        ) : (
-          <IconBadge icon={note !== '' ? 'note' : todos.length > 0 ? 'finished' : 'comment'} tint={PillarTint.journal} size={64} />
-        )}
+        {photo ? <PhotoImage photo={photo} style={styles.thumb} /> : <IconBadge icon={icon} tint={PillarTint.journal} size={64} />}
         <View style={styles.dayText}>
-          {word && (
-            <ThemedText type="label" themeColor="textSecondary">
-              {word}
-            </ThemedText>
-          )}
+          <ThemedText type="label" themeColor="textSecondary">
+            {label}
+          </ThemedText>
           <View style={styles.dayName}>
             <ThemedText type="heading">{name}</ThemedText>
-            {favourite && <SolidStar size={18} colour={theme.accent} />}
+            {starred && <SolidStar size={18} colour={theme.accent} />}
           </View>
-          {note !== '' && (
+          {words !== '' && (
             <ThemedText type="small" numberOfLines={2}>
-              {note}
+              {words}
             </ThemedText>
           )}
-          {note === '' && todos.length > 0 && (
-            <ThemedText type="small" numberOfLines={2}>
-              {`Finished: ${todos.map((todo) => todo.title).join(', ')}`}
+          {counts.length > 0 && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {counts.join('  ·  ')}
             </ThemedText>
           )}
-          <ThemedText type="small" themeColor="textSecondary">
-            {summary.join('  ·  ')}
-          </ThemedText>
           {waiting > 0 && (
             <ThemedText type="smallBold" themeColor="accent">
               {waiting === 1 ? '1 thing is waiting for your answer' : `${waiting} things are waiting for your answer`}
@@ -180,18 +228,6 @@ const styles = StyleSheet.create({
   title: {
     flex: 1,
   },
-  calendar: {
-    gap: Spacing.two,
-    padding: Spacing.three,
-  },
-  monthRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  monthName: {
-    flex: 1,
-    textAlign: 'center',
-  },
   day: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -211,9 +247,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.one + Spacing.half,
-  },
-  empty: {
-    textAlign: 'center',
   },
   pressed: {
     opacity: 0.8,
