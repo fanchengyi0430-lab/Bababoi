@@ -1,0 +1,58 @@
+# Bababoi
+
+A private shared space for two people: a photo journal on a calendar, shared to-dos and requests, and a dashboard of projects you work on together. The plan and its milestones are in [Goals ideas outlines/execution plan.md](Goals%20ideas%20outlines/execution%20plan.md).
+
+## What is where
+
+| Folder | Contents |
+|---|---|
+| `mobile/` | The app (Expo SDK 58, React Native, TypeScript). Runs on Android, later iPhone, and in a browser for previewing. |
+| `supabase/migrations/` | The database structure and access rules, as SQL applied in filename order. |
+| `supabase/tests/` | SQL tests for those rules. Each one rolls itself back, so it is safe on the live database. |
+| `Goals ideas outlines/` | The original idea and the execution plan. |
+
+Inside `mobile/src/`:
+
+| Path | Contents |
+|---|---|
+| `app/` | Screens. Each file is a screen; folders in brackets are groups: `(auth)` sign-in and sign-up, `(setup)` create or join a space, `(tabs)` the main app. `_layout.tsx` at the top decides which group is reachable. |
+| `components/ui/` | Shared building blocks: `Screen`, `Button`, `TextField`, `Card`, `Notice`, `EmptyState`, `AppIcon`. |
+| `constants/theme.ts` | Every colour, spacing and corner radius. Change the look here. |
+| `lib/session.tsx` | Who is signed in and which space they are in. |
+| `lib/supabase.ts` | The connection to the backend. |
+
+## Run it
+
+From the `mobile` folder (on this PC use `npx.cmd`, because PowerShell blocks the plain `npx` script):
+
+```powershell
+npx.cmd expo start
+```
+
+Then scan the QR code with **Expo Go** on an Android phone that is on the same Wi-Fi as this PC. If the phone cannot connect, add `--tunnel`. Press `w` in that terminal to open the browser preview instead.
+
+Checks to run before calling a change done:
+
+```powershell
+npx.cmd tsc --noEmit
+```
+
+```powershell
+npx.cmd expo lint
+```
+
+## Backend
+
+The app talks to a Supabase project. Its URL and publishable key live in `mobile/.env.local` (ignored by Git; see `mobile/.env.example`). Without that file the app still opens and offers a look-around preview with nothing saved.
+
+Sign-in is email and password. "Confirm email" is turned off in the Supabase project because Supabase's built-in mailer only delivers to the project's own team and is limited to two emails an hour; turn it back on, with a real mail provider, before opening the app to other couples.
+
+Database changes are never typed into the dashboard by hand. Add a new file to `supabase/migrations/` and a matching test to `supabase/tests/`, then check both on a throw-away local database before touching the real one. From `supabase/local-test` (run `npm.cmd install` there once):
+
+```powershell
+npm.cmd test
+```
+
+Only then apply the migration to the Supabase project and run the same test file there. A passing test ends with an error that reads `... all N checks passed` — the error is deliberate, and is what rolls the test data back.
+
+Applying a migration changes the live project, so it needs a person's approval: Codex's Supabase connector will read the project unattended but asks for a click before `apply_migration`. Do it from an interactive Codex session, or paste the file into the Supabase SQL editor.

@@ -1,0 +1,9 @@
+a mobile app for me and my girlfriend (or couples in general)
+features:
+1. keeping a diary/journal type calendar, with photos attached, comments, captions, entries 
+2. edits can be made by both people
+3. To do list (together): both people can save links, websites, etc
+4. Requests to the other person: (another form of to do list) one person can send the other person requests of what they what
+5. the way the files are saved should allow for easy organization and formatting into a presentation/video for the future to look back at the journal 
+6. progress update: what we are working together on. think of this as a dashboard, where we can open projects and post updates on this. examples are: gym training, coding projects, things we work on together
+ 

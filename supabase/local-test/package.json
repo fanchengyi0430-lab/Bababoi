@@ -1,0 +1,12 @@
+{
+  "name": "bababoi-database-tests",
+  "private": true,
+  "type": "module",
+  "description": "Applies supabase/migrations to a throw-away in-memory Postgres and runs supabase/tests against it.",
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.1"
+  }
+}

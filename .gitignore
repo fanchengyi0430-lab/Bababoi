@@ -1,0 +1,9 @@
+# Installed packages (each folder with a package.json has its own)
+node_modules/
+
+# Local environment files holding project URLs and keys
+.env*.local
+
+# Editor and OS noise
+.DS_Store
+Thumbs.db
