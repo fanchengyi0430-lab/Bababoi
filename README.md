@@ -46,6 +46,16 @@ npx.cmd tsc --noEmit
 npx.cmd expo lint
 ```
 
+## The app icon
+
+The icon is drawn by `mobile/scripts/make-icons.mjs`: the two b's with heart holes in a taped instant photo, a second photo behind, on pink. Every colour, shape and size is in that file. The pictures in `mobile/assets/images/` (the icon, Android's three layers, the splash picture and the browser-tab icon) are only its output, so to change the icon, change the script and run it again from the `mobile` folder:
+
+```powershell
+node scripts/make-icons.mjs
+```
+
+It needs Chrome or Edge on this PC. A new icon or splash picture shows only in a new build, not in Expo Go and not through an update.
+
 ## The installable Android build
 
 Not built yet. What is set:
@@ -57,7 +67,7 @@ Not built yet. What is set:
 
 - Firebase's `google-services.json` is in `mobile/`, and `android.googleServicesFile` in `app.json` points at it. It belongs to the Firebase project `bababoi-64698` and is not a secret; it is committed with the code so that the build machines get it.
 
-Still to do before the first build: the Firebase key handed to Expo (the secret half of what notifications from your partner need; it is never saved in this folder), and a real icon.
+Still to do before the first build: the Firebase key handed to Expo (the secret half of what notifications from your partner need; it is never saved in this folder).
 
 To make a build, from the `mobile` folder:
 

@@ -10,9 +10,7 @@
     "runtimeVersion": {
       "policy": "appVersion"
     },
-    "ios": {
-      "icon": "./assets/expo.icon"
-    },
+    "ios": {},
     "android": {
       "package": "com.bababoi.app",
       "googleServicesFile": "./google-services.json",
@@ -35,7 +33,7 @@
         {
           "backgroundColor": "#FFCFE0",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 150
         }
       ],
       "expo-sqlite",
