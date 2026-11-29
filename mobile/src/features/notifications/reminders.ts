@@ -13,7 +13,7 @@ import './quiet-expo-go';
 
 import * as Notifications from 'expo-notifications';
 
-import { REMINDER_CHANNEL, type NotificationSettings } from '@/features/notifications/notifications';
+import { prepareChannels, REMINDER_CHANNEL, type NotificationSettings } from '@/features/notifications/notifications';
 import { type Occasion } from '@/features/special-days/special-days';
 import { type TodoRow } from '@/features/todos/todos';
 import { addDays, fromDateKey, type DateKey } from '@/lib/dates';
@@ -124,12 +124,14 @@ export function syncReminders(reminders: Reminder[]): Promise<void> {
 
     try {
       // Everything this app has waiting is a reminder, so clearing all of them clears only those.
+      // Where the channel could not be made (Expo Go), name none: Android then uses its general one.
+      const channelId = (await prepareChannels()) ? REMINDER_CHANNEL : undefined;
       await Notifications.cancelAllScheduledNotificationsAsync();
       for (const reminder of coming) {
         await Notifications.scheduleNotificationAsync({
           identifier: reminder.id,
           content: { title: reminder.title, body: reminder.body, data: { url: reminder.url, kind: 'reminder' } },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: reminder.at, channelId: REMINDER_CHANNEL },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: reminder.at, channelId },
         });
       }
       waiting = signature;

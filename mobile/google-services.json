@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "837878505458",
+    "project_id": "bababoi-64698",
+    "storage_bucket": "bababoi-64698.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:837878505458:android:18c582dd9331fe5f5d556b",
+        "android_client_info": {
+          "package_name": "com.bababoi.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCVXMVl9sWk7wfQghm2QZLyjuTYamuNTH4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

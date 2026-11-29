@@ -130,21 +130,32 @@ function permissionFrom(status: Notifications.NotificationPermissionsStatus): Pe
   return status.canAskAgain ? 'ask' : 'blocked';
 }
 
-/** Makes the two channels. Android will not even ask for permission before one exists. */
-export async function prepareChannels(): Promise<void> {
+/**
+ * Makes the two channels, and says whether they now exist. Never throws.
+ *
+ * Expo Go on Android cannot make channels at all: every attempt fails inside Expo Go itself
+ * (expo/expo issue 53907). That must not stop anything else. Without them Android puts the
+ * app's notifications in a general channel of its own, so they still show.
+ */
+export async function prepareChannels(): Promise<boolean> {
   if (Platform.OS !== 'android') {
-    return;
+    return true;
   }
-  await Notifications.setNotificationChannelAsync(PARTNER_CHANNEL, {
-    name: 'From your partner',
-    importance: AndroidImportance.HIGH,
-    lightColor: '#FF7EB0',
-  });
-  await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL, {
-    name: 'Reminders',
-    importance: AndroidImportance.DEFAULT,
-    lightColor: '#FF7EB0',
-  });
+  try {
+    await Notifications.setNotificationChannelAsync(PARTNER_CHANNEL, {
+      name: 'From your partner',
+      importance: AndroidImportance.HIGH,
+      lightColor: '#FF7EB0',
+    });
+    await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL, {
+      name: 'Reminders',
+      importance: AndroidImportance.DEFAULT,
+      lightColor: '#FF7EB0',
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function readPermission(): Promise<Permission> {

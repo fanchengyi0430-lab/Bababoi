@@ -46,6 +46,39 @@ npx.cmd tsc --noEmit
 npx.cmd expo lint
 ```
 
+## The installable Android build
+
+Not built yet. What is set:
+
+- The app's permanent id is `com.bababoi.app` (in `mobile/app.json`).
+- The project is registered with Expo as `@societyvictor/bababoi`. Its id, its owner and the address installed phones ask for updates are in `mobile/app.json` (`extra.eas.projectId`, `owner`, `updates.url`).
+- `mobile/eas.json` has one build profile, `preview`, which makes an APK that installs straight onto a phone.
+- Expo's build machines never see `mobile/.env.local`, so the Supabase address and publishable key are also stored on Expo, in the project's `preview` environment. If either one changes, change it there too (`eas env:set`).
+
+- Firebase's `google-services.json` is in `mobile/`, and `android.googleServicesFile` in `app.json` points at it. It belongs to the Firebase project `bababoi-64698` and is not a secret; it is committed with the code so that the build machines get it.
+
+Still to do before the first build: the Firebase key handed to Expo (the secret half of what notifications from your partner need; it is never saved in this folder), and a real icon.
+
+To make a build, from the `mobile` folder:
+
+```powershell
+npx.cmd eas-cli@latest build -p android --profile preview
+```
+
+Fixes that touch only the app's own code can be sent to installed phones without reinstalling (`expo-updates`):
+
+```powershell
+npx.cmd eas-cli@latest update --channel preview --environment preview --message "what changed"
+```
+
+An update reaches only builds with the same app version (`version` in `app.json`), so raise that number whenever a build adds something native (a new package with native code, a new icon, a permission).
+
+When an `eas` command edits `app.json` it may also copy a list of Android permissions into it (`android.permissions`). The plugins already supply those; delete the list if it appears.
+
+## Backup
+
+The code is kept in a private GitHub repository, `fanchengyi0430-lab/Bababoi`, as the remote `origin`. A commit reaches it only when it is pushed (`git push`).
+
 ## Notifications
 
 There are two sorts. Each person has their own switches for both, in Settings.

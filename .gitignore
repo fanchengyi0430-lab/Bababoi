@@ -4,6 +4,11 @@ node_modules/
 # Local environment files holding project URLs and keys
 .env*.local
 
+# The Firebase service account key (the secret handed to Expo so it can send notifications).
+# It never belongs in the project; this is only a guard in case it is saved here by mistake.
+*firebase-adminsdk*.json
+*service-account*.json
+
 # Editor and OS noise
 .DS_Store
 Thumbs.db
