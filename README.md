@@ -1,6 +1,16 @@
+<p align="center">
+  <img src="mobile/assets/images/icon.png" width="128" alt="The Bababoi app icon: two b's with heart holes in a taped instant photo, on pink">
+</p>
+
 # Bababoi
 
 A private shared space for two people: a photo journal on a calendar, shared to-dos you finish together, and a dashboard of projects you work on together. The plan and its milestones are in [Goals ideas outlines/execution plan.md](Goals%20ideas%20outlines/execution%20plan.md).
+
+<p align="center">
+  <img src="docs/screenshots/journal-calendar.png" width="320" alt="The Journal tab: a calendar of November with small pictures on the days that have photos, the month's special days under it, and the latest favourite entry below">
+</p>
+
+<p align="center"><em>The Journal tab, as the demo shows it: the pictures are sample drawings, not anyone's photos.</em></p>
 
 ## What is where
 
@@ -10,6 +20,7 @@ A private shared space for two people: a photo journal on a calendar, shared to-
 | `supabase/migrations/` | The database structure and access rules, as SQL applied in filename order. |
 | `supabase/tests/` | SQL tests for those rules. Each one rolls itself back, so it is safe on the live database. |
 | `Goals ideas outlines/` | The original idea and the execution plan. |
+| `docs/screenshots/` | The pictures of the app shown on this page. They are taken from the demo (`npm.cmd run web:demo` in `mobile`, then "Look around"), which runs with no backend and shows sample drawings, so no real photo ends up here. |
 
 Inside `mobile/src/`:
 
