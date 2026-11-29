@@ -58,7 +58,7 @@ It needs Chrome or Edge on this PC. A new icon or splash picture shows only in a
 
 ## The installable Android build
 
-Not built yet. What is set:
+The first build, version 1.0.0, was made on 2026-11-28 and is installed on both phones. Every build is listed, with its install link, on the project's page at expo.dev (`@societyvictor/bababoi`, Builds). What is set:
 
 - The app's permanent id is `com.bababoi.app` (in `mobile/app.json`).
 - The project is registered with Expo as `@societyvictor/bababoi`. Its id, its owner and the address installed phones ask for updates are in `mobile/app.json` (`extra.eas.projectId`, `owner`, `updates.url`).
@@ -67,7 +67,8 @@ Not built yet. What is set:
 
 - Firebase's `google-services.json` is in `mobile/`, and `android.googleServicesFile` in `app.json` points at it. It belongs to the Firebase project `bababoi-64698` and is not a secret; it is committed with the code so that the build machines get it.
 
-Still to do before the first build: the Firebase key handed to Expo (the secret half of what notifications from your partner need; it is never saved in this folder).
+- The Firebase key (the secret half of what notifications from your partner need) was handed to Expo on its website: Credentials, Android, `com.bababoi.app`, Service credentials. It is never saved in this folder.
+- Expo made the app's keystore, its signing identity, during the first build and keeps it. Every later build is signed with the same one, which is what lets a phone install a new build over the old one.
 
 To make a build, from the `mobile` folder:
 
