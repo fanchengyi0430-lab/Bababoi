@@ -88,7 +88,15 @@ When an `eas` command edits `app.json` it may also copy a list of Android permis
 
 ## Backup
 
-The code is kept in a private GitHub repository, `fanchengyi0430-lab/Bababoi`, as the remote `origin`. A commit reaches it only when it is pushed (`git push`).
+The code is kept in a public GitHub repository, `fanchengyi0430-lab/Bababoi`, as the remote `origin`. A commit reaches it only when it is pushed (`git push`). Anyone can read what is pushed there, so nothing secret goes into a commit: the Supabase address and key stay in `mobile/.env.local`, and the Firebase key stays on Expo's website.
+
+## Using this code yourself
+
+The code is under the MIT licence (see [LICENSE](LICENSE)). It does not come with a backend or a build account; those belong to the original project, and you need your own:
+
+- **A Supabase project.** Apply the files in `supabase/migrations/` in filename order, then put the project's URL and publishable key in `mobile/.env.local` (see `mobile/.env.example`). Without that file the app opens only as a look-around preview with nothing saved.
+- **An Expo project**, to make an installable build. `mobile/app.json` names the original one (`owner`, `extra.eas.projectId`, `updates.url`); remove those three and run `eas init` to register your own. Running the app in Expo Go needs none of this.
+- **A Firebase project**, for notifications from your partner. Replace `mobile/google-services.json` with your own and hand that project's key to Expo (`eas credentials`).
 
 ## Notifications
 
